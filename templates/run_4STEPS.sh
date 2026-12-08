@@ -78,12 +78,12 @@ if [ $EXIT_CODE -ne 0 ]; then
 fi
 echo '...done!'
 
-echo 'Switching to CMSSW_14_2_0_pre2 for STEP3...'
+echo 'Switching to CMSSW_15_1_0_pre4 for STEP3...'
 echo ${PWD}
 source /cvmfs/cms.cern.ch/cmsset_default.sh
-cd /afs/cern.ch/user/v/vcamagni/FastPuppi/CMSSW_14_2_0_pre2
+cd /afs/cern.ch/user/v/vcamagni/CMSSW_15_1_0_pre4
 eval `scram runtime -sh`
-echo "Now using CMSSW version: CMSSW_14_2_0_pre2"
+echo "Now using CMSSW version: CMSSW_15_1_0_pre4"
 
 cd ${BATCH_DIR}
 
