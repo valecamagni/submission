@@ -1,0 +1,205 @@
+Common:
+  mode: FP
+  name: fp
+
+  tasks:
+    - m20
+    - m30
+    - m40
+    - m50
+    - m60
+    - m70
+    - m80
+    - m90
+    - MinBias_PU200
+
+  version: v142Xv0
+  output_dir_base: /eos/home-v/vcamagni/SoftTauID/FP_MULTITASK_FOR_CLUE_GENTAU
+  ncpu: 4
+  output_file_name: perfNano.root
+
+
+Configuration:
+  - mode: FP
+    cmssw_config: /afs/cern.ch/user/v/vcamagni/FastPuppi/CMSSW_14_2_0_pre2/src/FastPUPPI/NtupleProducer/python/runPerformanceNTuple.py
+
+
+m20:
+  input_directory: /eos/cms/store/cmst3/group/l1tr/vcamagni/L1TauID/DATA/FPinputs/m20/4STEPS/142Xv0
+  crab: False
+  splitting_mode: file_based
+  splitting_granularity: 1
+  inline_customize:
+    - addSeededConeJets();
+    - addNNPuppiTaus_v2();
+    - addGenVisTaus();
+    - addVertexes();
+    - addGenVisTausConstituents(5);
+    - addJetConstituents(16);
+    - addGenParticles();
+    - saveCands();
+    - addGenTaus();
+    - addGenTauConstituents(5)
+  job_flavor: microcentury
+  max_events: -1
+
+
+
+m30:
+  input_directory: /eos/cms/store/cmst3/group/l1tr/vcamagni/L1TauID/DATA/FPinputs/m30/4STEPS/142Xv0
+  crab: False
+  splitting_mode: file_based
+  splitting_granularity: 1
+  inline_customize:
+    - addSeededConeJets();
+    - addNNPuppiTaus_v2();
+    - addGenVisTaus();
+    - addVertexes();
+    - addGenVisTausConstituents(5);
+    - addJetConstituents(16);
+    - addGenParticles();
+    - saveCands();
+    - addGenTaus();
+    - addGenTauConstituents(5)
+  job_flavor: microcentury
+  max_events: -1
+
+
+m40:
+  input_directory: /eos/cms/store/cmst3/group/l1tr/vcamagni/L1TauID/DATA/FPinputs/m40/4STEPS/142Xv0
+  crab: False
+  splitting_mode: file_based
+  splitting_granularity: 1
+  inline_customize:
+    - addSeededConeJets();
+    - addNNPuppiTaus_v2();
+    - addGenVisTaus();
+    - addVertexes();
+    - addGenVisTausConstituents(5);
+    - addJetConstituents(16);
+    - addGenParticles();
+    - saveCands();
+    - addGenTaus();
+    - addGenTauConstituents(5)
+  job_flavor: microcentury
+  max_events: -1
+
+
+m50:
+  input_directory: /eos/cms/store/cmst3/group/l1tr/vcamagni/L1TauID/DATA/FPinputs/m50/4STEPS/142Xv0
+  crab: False
+  splitting_mode: file_based
+  splitting_granularity: 1
+  inline_customize:
+    - addSeededConeJets();
+    - addNNPuppiTaus_v2();
+    - addGenVisTaus();
+    - addVertexes();
+    - addGenVisTausConstituents(5);
+    - addJetConstituents(16);
+    - addGenParticles();
+    - saveCands();
+    - addGenTaus();
+    - addGenTauConstituents(5)
+  job_flavor: microcentury
+  max_events: -1
+
+
+m60:
+  input_directory: /eos/cms/store/cmst3/group/l1tr/vcamagni/L1TauID/DATA/FPinputs/m60/4STEPS/142Xv0
+  crab: False
+  splitting_mode: file_based
+  splitting_granularity: 1
+  inline_customize:
+    - addSeededConeJets();
+    - addNNPuppiTaus_v2();
+    - addGenVisTaus();
+    - addVertexes();
+    - addGenVisTausConstituents(5);
+    - addJetConstituents(16);
+    - addGenParticles();
+    - saveCands();
+    - addGenTaus();
+    - addGenTauConstituents(5)
+  job_flavor: microcentury
+  max_events: -1
+
+
+m70:
+  input_directory: /eos/cms/store/cmst3/group/l1tr/vcamagni/L1TauID/DATA/FPinputs/m70/4STEPS/142Xv0
+  crab: False
+  splitting_mode: file_based
+  splitting_granularity: 1
+  inline_customize:
+    - addSeededConeJets();
+    - addNNPuppiTaus_v2();
+    - addGenVisTaus();
+    - addVertexes();
+    - addGenVisTausConstituents(5);
+    - addJetConstituents(16);
+    - addGenParticles();
+    - saveCands();
+    - addGenTaus();
+    - addGenTauConstituents(5)
+  job_flavor: microcentury
+  max_events: -1
+
+
+m80:
+  input_directory: /eos/cms/store/cmst3/group/l1tr/vcamagni/L1TauID/DATA/FPinputs/m80/4STEPS/142Xv0
+  crab: False
+  splitting_mode: file_based
+  splitting_granularity: 1
+  inline_customize:
+    - addSeededConeJets();
+    - addNNPuppiTaus_v2();
+    - addGenVisTaus();
+    - addVertexes();
+    - addGenVisTausConstituents(5);
+    - addJetConstituents(16);
+    - addGenParticles();
+    - saveCands();
+    - addGenTaus();
+    - addGenTauConstituents(5)
+  job_flavor: microcentury
+  max_events: -1
+
+
+m90:
+  input_directory: /eos/cms/store/cmst3/group/l1tr/vcamagni/L1TauID/DATA/FPinputs/m90/4STEPS/142Xv0
+  crab: False
+  splitting_mode: file_based
+  splitting_granularity: 1
+  inline_customize:
+    - addSeededConeJets();
+    - addNNPuppiTaus_v2();
+    - addGenVisTaus();
+    - addVertexes();
+    - addGenVisTausConstituents(5);
+    - addJetConstituents(16);
+    - addGenParticles();
+    - saveCands();
+    - addGenTaus();
+    - addGenTauConstituents(5)
+  job_flavor: microcentury
+  max_events: -1
+
+
+MinBias_PU200:
+  input_directory: /eos/cms/store/cmst3/group/l1tr/FastPUPPI/14_2_X/fpinputs_140X/v0/MinBias_PU200
+  crab: False
+  splitting_mode: file_based
+  splitting_granularity: 1
+  inline_customize:
+    - addSeededConeJets();
+    - addNNPuppiTaus_v2();
+    - addGenVisTaus();
+    - addVertexes();
+    - addGenVisTausConstituents(5);
+    - addJetConstituents(16);
+    - addGenParticles();
+    - saveCands();
+    - addGenTaus();
+    - addGenTauConstituents(5)
+  job_flavor: microcentury
+  max_events: -1

@@ -1,0 +1,32 @@
+Common:
+  mode: 4STEPS
+  name: gensim_infp
+
+  tasks:
+    - m90
+
+  version: 142Xv0
+  output_dir_base: /eos/cms/store/cmst3/group/l1tr/vcamagni/L1TauID/DATA/FPinputs_15
+  ncpu: 4
+  max_memory: 7000
+  output_file_name: inputs150X.root
+
+Configuration:
+  - mode: LHE
+    cmssw_config: ../step0.py
+  - mode: FEVTDEBUG
+    cmssw_config: ../step1.py
+  - mode: FEVTDEBUGHLT
+    cmssw_config: ../step2.py
+  - mode: INFP
+    cmssw_config: /afs/cern.ch/user/v/vcamagni/CMSSW_15_1_0_pre4/src/FastPUPPI/NtupleProducer/python/runInputs151X.py
+
+
+m90:
+  input_files:
+    - file:/eos/cms/store/cmst3/group/l1tr/vcamagni/L1TauID/DATA/LHE/m90/m90.lhe
+  crab: False
+  splitting_mode: event_ranges
+  splitting_granularity: 3564
+  job_flavor: testmatch
+  max_events: 7128

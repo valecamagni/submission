@@ -1,0 +1,430 @@
+Common:
+  mode: FP
+  name: fp_t
+
+  tasks:
+    #- DYToLL_M50_PU200
+    #- m20
+    #- m30
+    #- m40
+    #- m50
+    - m60t
+    #- m70
+    #- m80
+    #- m90
+    #- QCD_Pt120To170_PU200
+    #- QCD_Pt15To3000_PU200
+    #- QCD_Pt170To300_PU200
+    #- QCD_Pt20To30_PU200  
+    #- QCD_Pt300To470_PU200
+    #- QCD_Pt30To50_PU200  
+    #- QCD_Pt470To600_PU200
+    #- QCD_Pt50To80_PU200  
+    #- QCD_Pt600ToInf_PU200
+    #- QCD_Pt80To120_PU200 
+
+
+  version: v142Xv0
+  output_dir_base: /eos/home-v/vcamagni/SoftTauTrigger/FP_semilep/
+  ncpu: 4
+  output_file_name: perfNano.root
+
+Configuration:
+  - mode: FP
+    cmssw_config: /afs/cern.ch/user/v/vcamagni/EleMu/CMSSW_15_1_0_pre4/src/FastPUPPI/NtupleProducer/python/runPerformanceNTuple.py
+
+
+#DYToLL_M-10To50:
+#  input_directory: /eos/cms/store/cmst3/group/l1tr/FastPUPPI/14_2_X/fpinputs_140X/v0/DYToLL_M10To50_PU200
+#  crab: False
+#  splitting_mode: file_based
+#  splitting_granularity: 1
+#  inline_customize:
+#    - addSeededConeJets();
+#    - addNNPuppiTaus_v2();
+#    - addGenVisTaus();
+#    - addVertexes();
+#    - addGenVisTausConstituents(5);
+#    - addJetConstituents(16);
+#    - addGenParticles();
+#    - saveCands();
+#  job_flavor: microcentury
+#  max_events: -1
+
+
+#DYToLL_M50_PU200:
+#  input_directory: /eos/cms/store/cmst3/group/l1tr/FastPUPPI/14_2_X/fpinputs_140X/v0/DYToLL_M50_PU200
+#  crab: False
+#  splitting_mode: file_based
+#  splitting_granularity: 1
+#  inline_customize:
+#    - addSeededConeJets();
+#    - addNNPuppiTaus_v2();
+#    - addGenVisTaus();
+#    - addVertexes();
+#    - addGenVisTausConstituents(5);
+#    - addJetConstituents(16);
+#    - addGenParticles();
+#    - saveCands();
+#    - addGenLep([11,13,22]);
+#    - addTkEG();
+#    - addStaMu();
+#  job_flavor: microcentury
+#  max_events: -1
+#
+#
+#m20:
+#  input_directory: /eos/cms/store/cmst3/group/l1tr/vcamagni/L1TauID/DATA/FPinputs/m20/4STEPS/142Xv0
+#  crab: False
+#  splitting_mode: file_based
+#  splitting_granularity: 1
+#  inline_customize:
+#    - addSeededConeJets();
+#    - addNNPuppiTaus_v2();
+#    - addGenVisTaus();
+#    - addVertexes();
+#    - addGenVisTausConstituents(5);
+#    - addJetConstituents(16);
+#    - addGenParticles();
+#    - saveCands();
+#    - addGenLep([11,13,22]);
+#    - addTkEG();
+#    - addStaMu();
+#  job_flavor: microcentury
+#  max_events: -1
+#
+#
+#
+#m30:
+#  input_directory: /eos/cms/store/cmst3/group/l1tr/vcamagni/L1TauID/DATA/FPinputs/m30/4STEPS/142Xv0
+#  crab: False
+#  splitting_mode: file_based
+#  splitting_granularity: 1
+#  inline_customize:
+#    - addSeededConeJets();
+#    - addNNPuppiTaus_v2();
+#    - addGenVisTaus();
+#    - addVertexes();
+#    - addGenVisTausConstituents(5);
+#    - addJetConstituents(16);
+#    - addGenParticles();
+#    - saveCands();
+#    - addGenLep([11,13,22]);
+#    - addTkEG();
+#    - addStaMu();
+#  job_flavor: microcentury
+#  max_events: -1
+#
+
+#m40:
+#  input_directory: /eos/cms/store/cmst3/group/l1tr/vcamagni/L1TauID/DATA/FPinputs/m40/4STEPS/142Xv0
+#  crab: False
+#  splitting_mode: file_based
+#  splitting_granularity: 1
+#  inline_customize:
+#    - addSeededConeJets();
+#    - addNNPuppiTaus_v2();
+#    - addGenVisTaus();
+#    - addVertexes();
+#    - addGenVisTausConstituents(5);
+#    - addJetConstituents(16);
+#    - addGenParticles();
+#    - saveCands();
+#    - addGenLep([11,13,22]);
+#    - addTkEG();
+#    - addStaMu();
+#  job_flavor: microcentury
+#  max_events: -1
+
+
+#m50:
+#  input_directory: /eos/cms/store/cmst3/group/l1tr/vcamagni/L1TauID/DATA/FPinputs/m50/4STEPS/142Xv0
+#  crab: False
+#  splitting_mode: file_based
+#  splitting_granularity: 1
+#  inline_customize:
+#    - addSeededConeJets();
+#    - addNNPuppiTaus_v2();
+#    - addGenVisTaus();
+#    - addVertexes();
+#    - addGenVisTausConstituents(5);
+#    - addJetConstituents(16);
+#    - addGenParticles();
+#    - saveCands();
+#    - addGenLep([11,13,22]);
+#    - addTkEG();
+#    - addStaMu();
+#  job_flavor: microcentury
+#  max_events: -1
+#
+#
+m60t:
+  input_directory: /eos/cms/store/cmst3/group/l1tr/vcamagni/L1TauID/DATA/FPinputs/m60/4STEPS/142Xv0
+  crab: False
+  splitting_mode: file_based
+  splitting_granularity: 1
+  inline_customize:
+    - addSeededConeJets();
+    - addNNPuppiTaus_v2();
+    - addGenVisTaus();
+    - addVertexes();
+    - addGenVisTausConstituents(5);
+    - addJetConstituents(16);
+    - addGenParticles();
+    - saveCands();
+    - addGenLep([11,13]);
+    - addTkEG();
+  job_flavor: microcentury
+  max_events: -1
+#
+#
+#m70:
+#  input_directory: /eos/cms/store/cmst3/group/l1tr/vcamagni/L1TauID/DATA/FPinputs/m70/4STEPS/142Xv0
+#  crab: False
+#  splitting_mode: file_based
+#  splitting_granularity: 1
+#  inline_customize:
+#    - addSeededConeJets();
+#    - addNNPuppiTaus_v2();
+#    - addGenVisTaus();
+#    - addVertexes();
+#    - addGenVisTausConstituents(5);
+#    - addJetConstituents(16);
+#    - addGenParticles();
+#    - saveCands();
+#    - addGenLep([11,13,22]);
+#    - addTkEG();
+#    - addStaMu();
+#  job_flavor: microcentury
+#  max_events: -1
+#
+#
+#m80:
+#  input_directory: /eos/cms/store/cmst3/group/l1tr/vcamagni/L1TauID/DATA/FPinputs/m80/4STEPS/142Xv0
+#  crab: False
+#  splitting_mode: file_based
+#  splitting_granularity: 1
+#  inline_customize:
+#    - addSeededConeJets();
+#    - addNNPuppiTaus_v2();
+#    - addGenVisTaus();
+#    - addVertexes();
+#    - addGenVisTausConstituents(5);
+#    - addJetConstituents(16);
+#    - addGenParticles();
+#    - saveCands();
+#    - addGenLep([11,13,22]);
+#    - addTkEG();
+#    - addStaMu();
+#  job_flavor: microcentury
+#  max_events: -1
+#
+#
+#m90:
+#  input_directory: /eos/cms/store/cmst3/group/l1tr/vcamagni/L1TauID/DATA/FPinputs/m90/4STEPS/142Xv0
+#  crab: False
+#  splitting_mode: file_based
+#  splitting_granularity: 1
+#  inline_customize:
+#    - addSeededConeJets();
+#    - addNNPuppiTaus_v2();
+#    - addGenVisTaus();
+#    - addVertexes();
+#    - addGenVisTausConstituents(5);
+#    - addJetConstituents(16);
+#    - addGenParticles();
+#    - saveCands();
+#    - addGenLep([11,13,22]);
+#    - addTkEG();
+#    - addStaMu();
+#  job_flavor: microcentury
+#  max_events: -1
+
+
+#QCD_Pt120To170_PU200:
+#  input_directory: /eos/cms/store/cmst3/group/l1tr/FastPUPPI/14_2_X/fpinputs_140X/v0/QCD_Pt120To170_PU200
+#  crab: False
+#  splitting_mode: file_based
+#  splitting_granularity: 1
+#  inline_customize:
+#    - addSeededConeJets();
+#    - addNNPuppiTaus_v2();
+#    - addGenVisTaus();
+#    - addVertexes();
+#    - addGenVisTausConstituents(5);
+#    - addJetConstituents(16);
+#    - addGenParticles();
+#    - saveCands();
+#  job_flavor: microcentury
+#  max_events: -1
+#
+#
+#QCD_Pt15To3000_PU200:
+#  input_directory: /eos/cms/store/cmst3/group/l1tr/FastPUPPI/14_2_X/fpinputs_140X/v0/QCD_Pt15To3000_PU200
+#  crab: False
+#  splitting_mode: file_based
+#  splitting_granularity: 1
+#  inline_customize:
+#    - addSeededConeJets();
+#    - addNNPuppiTaus_v2();
+#    - addGenVisTaus();
+#    - addVertexes();
+#    - addGenVisTausConstituents(5);
+#    - addJetConstituents(16);
+#    - addGenParticles();
+#    - saveCands();
+#  job_flavor: microcentury
+#  max_events: -1
+#
+#
+#
+#QCD_Pt170To300_PU200:
+#  input_directory: /eos/cms/store/cmst3/group/l1tr/FastPUPPI/14_2_X/fpinputs_140X/v0/QCD_Pt170To300_PU200
+#  crab: False
+#  splitting_mode: file_based
+#  splitting_granularity: 1
+#  inline_customize:
+#    - addSeededConeJets();
+#    - addNNPuppiTaus_v2();
+#    - addGenVisTaus();
+#    - addVertexes();
+#    - addGenVisTausConstituents(5);
+#    - addJetConstituents(16);
+#    - addGenParticles();
+#    - saveCands();
+#  job_flavor: microcentury
+#  max_events: -1
+#
+#
+#
+#QCD_Pt20To30_PU200:
+#  input_directory: /eos/cms/store/cmst3/group/l1tr/FastPUPPI/14_2_X/fpinputs_140X/v0/QCD_Pt20To30_PU200
+#  crab: False
+#  splitting_mode: file_based
+#  splitting_granularity: 1
+#  inline_customize:
+#    - addSeededConeJets();
+#    - addNNPuppiTaus_v2();
+#    - addGenVisTaus();
+#    - addVertexes();
+#    - addGenVisTausConstituents(5);
+#    - addJetConstituents(16);
+#    - addGenParticles();
+#    - saveCands();
+#  job_flavor: microcentury
+#  max_events: -1
+#
+#
+#
+#QCD_Pt300To470_PU200:
+#  input_directory: /eos/cms/store/cmst3/group/l1tr/FastPUPPI/14_2_X/fpinputs_140X/v0/QCD_Pt300To470_PU200  
+#  crab: False
+#  splitting_mode: file_based
+#  splitting_granularity: 1
+#  inline_customize:
+#    - addSeededConeJets();
+#    - addNNPuppiTaus_v2();
+#    - addGenVisTaus();
+#    - addVertexes();
+#    - addGenVisTausConstituents(5);
+#    - addJetConstituents(16);
+#    - addGenParticles();
+#    - saveCands();
+#  job_flavor: microcentury
+#  max_events: -1
+#
+#
+#
+#QCD_Pt30To50_PU200:
+#  input_directory: /eos/cms/store/cmst3/group/l1tr/FastPUPPI/14_2_X/fpinputs_140X/v0/QCD_Pt30To50_PU200
+#  crab: False
+#  splitting_mode: file_based
+#  splitting_granularity: 1
+#  inline_customize:
+#    - addSeededConeJets();
+#    - addNNPuppiTaus_v2();
+#    - addGenVisTaus();
+#    - addVertexes();
+#    - addGenVisTausConstituents(5);
+#    - addJetConstituents(16);
+#    - addGenParticles();
+#    - saveCands();
+#  job_flavor: microcentury
+#  max_events: -1
+#
+#
+#
+#QCD_Pt470To600_PU200:
+#  input_directory: /eos/cms/store/cmst3/group/l1tr/FastPUPPI/14_2_X/fpinputs_140X/v0/QCD_Pt470To600_PU200
+#  crab: False
+#  splitting_mode: file_based
+#  splitting_granularity: 1
+#  inline_customize:
+#    - addSeededConeJets();
+#    - addNNPuppiTaus_v2();
+#    - addGenVisTaus();
+#    - addVertexes();
+#    - addGenVisTausConstituents(5);
+#    - addJetConstituents(16);
+#    - addGenParticles();
+#    - saveCands();
+#  job_flavor: microcentury
+#  max_events: -1
+#
+#
+#
+#QCD_Pt50To80_PU200:
+#  input_directory: /eos/cms/store/cmst3/group/l1tr/FastPUPPI/14_2_X/fpinputs_140X/v0/QCD_Pt50To80_PU200
+#  crab: False
+#  splitting_mode: file_based
+#  splitting_granularity: 1
+#  inline_customize:
+#    - addSeededConeJets();
+#    - addNNPuppiTaus_v2();
+#    - addGenVisTaus();
+#    - addVertexes();
+#    - addGenVisTausConstituents(5);
+#    - addJetConstituents(16);
+#    - addGenParticles();
+#    - saveCands();
+#  job_flavor: microcentury
+#  max_events: -1
+#
+#
+#
+#QCD_Pt600ToInf_PU200:
+#  input_directory: /eos/cms/store/cmst3/group/l1tr/FastPUPPI/14_2_X/fpinputs_140X/v0/QCD_Pt600ToInf_PU200  
+#  crab: False
+#  splitting_mode: file_based
+#  splitting_granularity: 1
+#  inline_customize:
+#    - addSeededConeJets();
+#    - addNNPuppiTaus_v2();
+#    - addGenVisTaus();
+#    - addVertexes();
+#    - addGenVisTausConstituents(5);
+#    - addJetConstituents(16);
+#    - addGenParticles();
+#    - saveCands();
+#  job_flavor: microcentury
+#  max_events: -1
+#
+#
+#
+#QCD_Pt80To120_PU200:
+#  input_directory: /eos/cms/store/cmst3/group/l1tr/FastPUPPI/14_2_X/fpinputs_140X/v0/QCD_Pt80To120_PU200
+#  crab: False
+#  splitting_mode: file_based
+#  splitting_granularity: 1
+#  inline_customize:
+#    - addSeededConeJets();
+#    - addNNPuppiTaus_v2();
+#    - addGenVisTaus();
+#    - addVertexes();
+#    - addGenVisTausConstituents(5);
+#    - addJetConstituents(16);
+#    - addGenParticles();
+#    - saveCands();
+#  job_flavor: microcentury
+#  max_events: -1
+#

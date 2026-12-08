@@ -1,0 +1,34 @@
+Common:
+  mode: FP
+  name: fp
+
+  tasks:
+    - m90noPU
+
+  version: v142Xv0
+  output_dir_base: /eos/cms/store/cmst3/group/l1tr/vcamagni/L1TauID/DATA/FP_MULTITASK_FOR_CLUE/
+  ncpu: 4
+  output_file_name: perfNano.root
+
+
+Configuration:
+  - mode: FP
+    cmssw_config: /afs/cern.ch/user/v/vcamagni/FastPuppi/CMSSW_14_2_0_pre2/src/FastPUPPI/NtupleProducer/python/runPerformanceNTuple.py
+
+
+m90noPU:
+  input_directory: /eos/cms/store/cmst3/group/l1tr/vcamagni/L1TauID/DATA/FPinputs/m90noPU/4STEPS/142Xv0
+  crab: False
+  splitting_mode: file_based
+  splitting_granularity: 1
+  inline_customize:
+    - addSeededConeJets();
+    - addNNPuppiTaus_v2();
+    - addGenVisTaus();
+    - addVertexes();
+    - addGenVisTausConstituents(5);
+    - addJetConstituents(16);
+    - addGenParticles();
+    - saveCands()
+  job_flavor: microcentury
+  max_events: -1

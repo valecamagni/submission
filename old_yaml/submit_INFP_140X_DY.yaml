@@ -1,0 +1,25 @@
+
+Common:
+  mode: INFP
+  name: fpinputs
+  
+  tasks:
+    - DYToLL_M10To50_PU200
+  version: 142Xv0
+  output_dir_base: /eos/cms/store/cmst3/group/l1tr/vcamagni/L1TauID/DATA/FPinputs
+  ncpu: 4
+  max_memory: 7000
+  output_file_name: inputs140X.root
+
+Configuration:
+    - mode: INFP
+      cmssw_config: /afs/cern.ch/user/v/vcamagni/FastPuppi/CMSSW_14_2_0_pre2/src/FastPUPPI/NtupleProducer/python/runInputs140X.py
+
+DYToLL_M10To50_PU200:
+  input_dataset: /DYToLL_M-10To50_TuneCP5_14TeV-pythia8/Phase2Spring24DIGIRECOMiniAOD-PU200_Trk1GeV_140X_mcRun4_realistic_v4-v1/GEN-SIM-DIGI-RAW-MINIAOD
+  crab: True
+  splitting_mode: file_based
+  splitting_granularity: 1
+  job_flavor: workday
+  max_events: -1
+

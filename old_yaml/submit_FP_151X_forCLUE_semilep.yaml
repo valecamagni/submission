@@ -1,0 +1,62 @@
+Common:
+  mode: FP
+  name: fp
+
+  tasks:
+    - DYToTauTau_M-10To50_TuneCP5_14TeV-pythia8
+    - DYToTauTau_M-50_TuneCP5_14TeV-pythia8
+
+
+  version: v151Xv0
+  output_dir_base: /eos/home-v/vcamagni/SoftTauTrigger/FP_tt_et_mt_NOPTCUT_GENTAU/
+  ncpu: 4
+  output_file_name: perfNano.root
+
+Configuration:
+  - mode: FP
+    cmssw_config: /afs/cern.ch/user/v/vcamagni/EleMu/CMSSW_15_1_0_pre4/src/FastPUPPI/NtupleProducer/python/runPerformanceNTuple.py
+
+
+DYToTauTau_M-10To50_TuneCP5_14TeV-pythia8:
+  input_directory: /eos/cms/store/cmst3/group/l1tr/vcamagni/L1TauID/DATA/FPinputs/DYToTauTau_M-10To50_TuneCP5_14TeV-pythia8/DYToTauTau_M-10To50_TuneCP5_14TeV-pythia8_151Xv0/260615_161028/0000/ 
+  crab: False
+  splitting_mode: file_based
+  splitting_granularity: 1
+  inline_customize:
+    - addSeededConeJets();
+    - addNNPuppiTaus_v2();
+    - addGenVisTaus();
+    - addVertexes();
+    - addGenVisTausConstituents(5);
+    - addJetConstituents(16);
+    - saveCands();
+    - addGenLep([11,13,22]);
+    - addTkEG();
+    - addStaMu();
+    - addGenTaus();
+    - addGenTauConstituents(5);
+  job_flavor: microcentury
+  max_events: -1
+
+
+DYToTauTau_M-50_TuneCP5_14TeV-pythia8:
+  input_directory: /eos/cms/store/cmst3/group/l1tr/vcamagni/L1TauID/DATA/FPinputs/DYToTauTau_M-50_TuneCP5_14TeV-pythia8/DYToTauTau_M-50_TuneCP5_14TeV-pythia8_151Xv0/260615_161046/0000/
+  crab: False
+  splitting_mode: file_based
+  splitting_granularity: 1
+  inline_customize:
+    - addSeededConeJets();
+    - addNNPuppiTaus_v2();
+    - addGenVisTaus();
+    - addVertexes();
+    - addGenVisTausConstituents(5);
+    - addJetConstituents(16);
+    - saveCands();
+    - addGenLep([11,13,22]);
+    - addTkEG();
+    - addStaMu();
+    - addGenTaus();
+    - addGenTauConstituents(5);
+  job_flavor: microcentury
+  max_events: -1
+
