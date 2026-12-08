@@ -1,0 +1,78 @@
+
+Common:
+  mode: INFP
+  name: fpinputs
+  
+  tasks:
+    #- DYToTauTau_M-10To50_TuneCP5_14TeV-pythia8
+    #- DYToTauTau_M-50_TuneCP5_14TeV-pythia8
+    #- MinBias_TuneCP5_14TeV-pythia8
+    - DYToTauTau_M-10To50_TuneCP5_14TeV-pythia8_NEW
+    - DYToTauTau_M-50_TuneCP5_14TeV-pythia8_NEW
+    - TTTo2L2Nu_TuneCP5_14TeV-powheg-pythia8
+
+  version: 151Xv0
+  output_dir_base: /eos/cms/store/cmst3/group/l1tr/vcamagni/L1TauID/DATA/FPinputs
+  ncpu: 4
+  max_memory: 7000
+  output_file_name: inputs151X.root
+
+Configuration:
+    - mode: INFP
+      cmssw_config: /afs/cern.ch/user/v/vcamagni/EleMu/CMSSW_15_1_0_pre4/src/FastPUPPI/NtupleProducer/python/runInputs151X.py
+
+#DYToTauTau_M-10To50_TuneCP5_14TeV-pythia8:
+#  input_dataset: /DYToTauTau_M-10To50_TuneCP5_14TeV-pythia8/Phase2Spring24DIGIRECOMiniAOD-PU200_Trk1GeV_140X_mcRun4_realistic_v6-v1/GEN-SIM-DIGI-RAW-MINIAOD
+#  crab:   True
+#  splitting_mode: FileBased
+#  splitting_granularity: 1
+#  job_flavor: workday
+#  max_events: -1
+
+#DYToTauTau_M-50_TuneCP5_14TeV-pythia8:
+#  input_dataset: /DYToTauTau_M-50_TuneCP5_14TeV-pythia8/Phase2Spring24DIGIRECOMiniAOD-PU200_Trk1GeV_140X_mcRun4_realistic_v6-v1/GEN-SIM-DIGI-RAW-MINIAOD
+#  crab: True
+#  splitting_mode: FileBased
+#  splitting_granularity: 1
+#  job_flavor: workday
+#  max_events: -1
+
+
+#MinBias_TuneCP5_14TeV-pythia8:
+#  input_dataset: /MinBias_TuneCP5_14TeV-pythia8/Phase2Spring24DIGIRECOMiniAOD-PU200ALCA_140X_mcRun4_realistic_v4-v2/GEN-SIM-DIGI-RAW-MINIAOD
+#  #input_dataset: /eos/cms/store/mc/Phase2Spring24DIGIRECOMiniAOD/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM-DIGI-RAW-MINIAOD/PU200ALCA_140X_mcRun4_realistic_v4-v2/120000/
+#  crab: True
+#  splitting_mode: FileBased
+#  splitting_granularity: 50
+#  job_flavor: workday
+#  max_events: -1
+
+
+DYToTauTau_M-10To50_TuneCP5_14TeV-pythia8_NEW:
+  input_dataset: /DYToTauTau_M-10To50_TuneCP5_14TeV-pythia8/Phase2Spring24DIGIRECOMiniAOD-PU200_AllTP_L1S_140X_mcRun4_realistic_v6_ext1-v1/GEN-SIM-DIGI-RAW-MINIAOD
+  #input_dataset: /eos/cms/store/mc/Phase2Spring24DIGIRECOMiniAOD/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM-DIGI-RAW-MINIAOD/PU200ALCA_140X_mcRun4_realistic_v4-v2/120000/
+  crab: True
+  splitting_mode: FileBased
+  splitting_granularity: 1
+  job_flavor: workday
+  max_events: -1
+
+
+DYToTauTau_M-50_TuneCP5_14TeV-pythia8_NEW:
+  input_dataset: /DYToTauTau_M-50_TuneCP5_14TeV-pythia8/Phase2Spring24DIGIRECOMiniAOD-PU200_AllTP_L1S_140X_mcRun4_realistic_v6_ext1-v1/GEN-SIM-DIGI-RAW-MINIAOD
+  #input_dataset: /eos/cms/store/mc/Phase2Spring24DIGIRECOMiniAOD/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM-DIGI-RAW-MINIAOD/PU200ALCA_140X_mcRun4_realistic_v4-v2/120000/
+  crab: True
+  splitting_mode: FileBased
+  splitting_granularity: 1
+  job_flavor: workday
+  max_events: -1
+
+
+TTTo2L2Nu_TuneCP5_14TeV-powheg-pythia8:
+  input_dataset: /TTTo2L2Nu_TuneCP5_14TeV-powheg-pythia8/Phase2Spring24DIGIRECOMiniAOD-PU200_Trk1GeV_140X_mcRun4_realistic_v4-v1/GEN-SIM-DIGI-RAW-MINIAOD
+  crab: True
+  splitting_mode: FileBased
+  splitting_granularity: 1
+  job_flavor: workday
+  max_events: -1
+
