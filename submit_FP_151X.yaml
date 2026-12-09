@@ -59,6 +59,7 @@ DYToTauTau_M-10To50_TuneCP5_14TeV-pythia8:
     - addPileupInfo();
   job_flavor: microcentury
   max_events: -1
+
 DYToTauTau_M-50_TuneCP5_14TeV-pythia8:
   input_directory: /eos/cms/store/cmst3/group/l1tr/vcamagni/L1TauID/DATA/FPinputs/DYToTauTau_M-50_TuneCP5_14TeV-pythia8/DYToTauTau_M-50_TuneCP5_14TeV-pythia8_151Xv0/260703_155155/0000/
   crab: False
@@ -80,6 +81,7 @@ DYToTauTau_M-50_TuneCP5_14TeV-pythia8:
     - addPileupInfo();
   job_flavor: microcentury
   max_events: -1
+
 MinBias_TuneCP5_14TeV-pythia8:
   input_directory: /eos/cms/store/cmst3/group/l1tr/vcamagni/L1TauID/DATA/FPinputs/MinBias_TuneCP5_14TeV-pythia8/MinBias_TuneCP5_14TeV-pythia8_151Xv0/260704_003845/0000/
   crab: False
@@ -101,6 +103,7 @@ MinBias_TuneCP5_14TeV-pythia8:
     - addPileupInfo();
   job_flavor: microcentury
   max_events: -1
+
 m20:
   input_directory: /eos/cms/store/cmst3/group/l1tr/vcamagni/L1TauID/DATA/FPinputs/m20/4STEPS/142Xv0
   crab: False
@@ -122,6 +125,7 @@ m20:
     #- addPileupInfo();
   job_flavor: microcentury
   max_events: -1
+
 m30:
   input_directory:  /eos/cms/store/cmst3/group/l1tr/vcamagni/L1TauID/DATA/FPinputs/m30/4STEPS/142Xv0
   crab: False
@@ -143,6 +147,7 @@ m30:
     #- addPileupInfo();
   job_flavor: microcentury
   max_events: -1
+
 m40:
   input_directory:  /eos/cms/store/cmst3/group/l1tr/vcamagni/L1TauID/DATA/FPinputs/m40/4STEPS/142Xv0
   crab: False
@@ -164,6 +169,7 @@ m40:
     #- addPileupInfo();
   job_flavor: microcentury
   max_events: -1
+
 m50:
   input_directory:  /eos/cms/store/cmst3/group/l1tr/vcamagni/L1TauID/DATA/FPinputs/m50/4STEPS/142Xv0
   crab: False
@@ -185,6 +191,7 @@ m50:
     #- addPileupInfo();
   job_flavor: microcentury
   max_events: -1
+
 m60:
   input_directory:  /eos/cms/store/cmst3/group/l1tr/vcamagni/L1TauID/DATA/FPinputs/m60/4STEPS/142Xv0
   crab: False
@@ -206,6 +213,7 @@ m60:
     #- addPileupInfo();
   job_flavor: microcentury
   max_events: -1
+
 m70:
   input_directory:  /eos/cms/store/cmst3/group/l1tr/vcamagni/L1TauID/DATA/FPinputs/m70/4STEPS/142Xv0
   crab: False
@@ -227,6 +235,7 @@ m70:
     #- addPileupInfo();
   job_flavor: microcentury
   max_events: -1
+
 m80:
   input_directory:  /eos/cms/store/cmst3/group/l1tr/vcamagni/L1TauID/DATA/FPinputs/m80/4STEPS/142Xv0
   crab: False
@@ -248,6 +257,7 @@ m80:
     #- addPileupInfo();
   job_flavor: microcentury
   max_events: -1
+
 m90:
   input_directory:  /eos/cms/store/cmst3/group/l1tr/vcamagni/L1TauID/DATA/FPinputs/m90/4STEPS/142Xv0
   crab: False
@@ -269,27 +279,7 @@ m90:
     #- addPileupInfo();
   job_flavor: microcentury
   max_events: -1
-m90:
-  input_directory:  /eos/cms/store/cmst3/group/l1tr/vcamagni/L1TauID/DATA/FPinputs/m90/4STEPS/142Xv0
-  crab: False
-  splitting_mode: file_based
-  splitting_granularity: 20
-  inline_customize:
-    - addSeededConeJets();
-    - addNNPuppiTaus_v2();
-    - addGenVisTaus();
-    - addVertexes();
-    - addGenVisTausConstituents(5);
-    - addJetConstituents(16);
-    - saveCands();
-    - addGenLep([11,13,22]);
-    - addTkEG();
-    - addStaMu();
-    - addGenTaus();
-    - addGenTauConstituents(5);
-    #- addPileupInfo();
-  job_flavor: microcentury
-  max_events: -1
+
 
 
 QCD_Pt20To30_PU200:
@@ -526,6 +516,8 @@ TTToSemileptonic_PU200:
     #- addPileupInfo();
   job_flavor: microcentury
   max_events: -1
+
+
 TT_PU200:
   input_directory:  /eos/cms/store/cmst3/group/l1tr/FastPUPPI/14_2_X/fpinputs_140X/v0/TT_PU200
   crab: False
@@ -547,6 +539,8 @@ TT_PU200:
     #- addPileupInfo();
   job_flavor: microcentury
   max_events: -1
+
+  
 TTTo2L2Nu_TuneCP5_14TeV:
   input_directory:  /eos/cms/store/cmst3/group/l1tr/FastPUPPI/14_2_X/fpinputs_140X/v0/TTTo2L2Nu_PU200
   crab: False
