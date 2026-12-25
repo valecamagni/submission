@@ -18,6 +18,7 @@ def main():
 
     parser.add_argument("--workdir", required=True)
     parser.add_argument("--cmssw151", required=True)
+    parser.add_argument("--fp-area", help="Separate CMSSW area for the performance ntuple")
     parser.add_argument("--lhe", required=True)
     parser.add_argument("--nevents", type=int, default=5)
     parser.add_argument("--ncpu", type=int, default=4)
@@ -98,9 +99,9 @@ def main():
 
     customizations = fp_yaml["m20"]["inline_customize"]
 
-    # Prepare the performance ntuple configuration
+    fp_area = Path(args.fp_area).resolve() if args.fp_area else cmssw151
     shutil.copy(
-        fastpuppi / "runPerformanceNTuple.py",
+        fp_area / "src/FastPUPPI/NtupleProducer/python/runPerformanceNTuple.py",
         workdir / "input_cfg.py"
     )
 
