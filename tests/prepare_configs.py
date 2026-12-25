@@ -17,7 +17,6 @@ def main():
     parser = argparse.ArgumentParser()
 
     parser.add_argument("--workdir", required=True)
-    parser.add_argument("--cmssw140", required=True)
     parser.add_argument("--cmssw151", required=True)
     parser.add_argument("--lhe", required=True)
     parser.add_argument("--nevents", type=int, default=5)
@@ -26,7 +25,6 @@ def main():
     args = parser.parse_args()
 
     workdir = Path(args.workdir).resolve()
-    cmssw140 = Path(args.cmssw140).resolve()
     cmssw151 = Path(args.cmssw151).resolve()
     lhe_file = Path(args.lhe).resolve()
 
@@ -40,11 +38,12 @@ def main():
         cmssw151 / "src/FastPUPPI/NtupleProducer/python"
     )
 
-    # Production configurations
+    # Use the 14X configurations from this checkout.
+    configs140 = REPO_DIR / "configs" / "CMSSW_14_0_9"
     configs = [
-        ("LHE", cmssw140 / "src/step0.py"),
-        ("FEVTDEBUG", cmssw140 / "src/step1.py"),
-        ("FEVTDEBUGHLT", cmssw140 / "src/step2.py"),
+        ("LHE", configs140 / "step0.py"),
+        ("FEVTDEBUG", configs140 / "step1.py"),
+        ("FEVTDEBUGHLT", configs140 / "step2.py"),
         ("INFP", fastpuppi / "runInputs151X.py"),
     ]
 
