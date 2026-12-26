@@ -1,6 +1,9 @@
 ###!/usr/bin/python
 
+import io
 import optparse
+import re
+import production_monitor as monitor
 import configparser
 import os
 import sys
@@ -49,13 +52,27 @@ def configure_production(cfg):
     """Resolve the shared build only when creating jobs, never on worker nodes."""
     marker = REPO / ".cmssw-build"
     selected = os.environ.get("CMSSW_BUILD") or (marker.read_text().strip() if marker.is_file() else None)
-    if not selected:
-        raise SystemExit("Run bash setup.sh or set CMSSW_BUILD before --create")
-    build = Path(selected).resolve()
-    if not any((build / name).is_file() for name in (".production-el8-ready", ".m20-el8-ready")):
-        raise SystemExit(f"Incomplete EL8 build: {build}")
     common = cfg["Common"]
-    area = {"inputs": build, "ntuple": build / "fp"}[common["production_area"]] / "CMSSW_15_1_0_pre4"
+    kind = common["production_area"]
+    release = "CMSSW_15_1_0_pre4"
+    override = os.environ.get({"inputs": "INFP_AREA", "ntuple": "FP_AREA"}[kind])
+    common["development_area"] = bool(override or not selected)
+    if override:
+        area = Path(override).expanduser().resolve()
+    elif selected:
+        build = Path(selected).resolve()
+        if not any((build / name).is_file() for name in (".production-el8-ready", ".m20-el8-ready")):
+            raise SystemExit(f"Incomplete EL8 build: {build}")
+        area = {"inputs": build, "ntuple": build / "fp"}[kind] / release
+    elif (os.environ.get("CMSSW_VERSION") == "CMSSW_14_0_9"
+          and os.environ.get("CMSSW_BASE")
+          and Path(os.environ["CMSSW_BASE"]).resolve() == REPO.parent.parent):
+        area = {"inputs": Path.home(), "ntuple": Path.home() / "EleMu"}[kind] / release
+    else:
+        raise SystemExit("Run bash setup.sh or select an existing CMSSW area before --create")
+    if area.name != release or not (area / "lib/el8_amd64_gcc12/.edmplugincache").is_file():
+        raise SystemExit(f"Missing compiled EL8 runtime in {area}")
+    print(f"Using {kind} runtime: {area}")
     common["runtime_path"] = area
     for step in cfg["Configuration"]:
         path = REPO / Template(step["cmssw_config"]).substitute(AREA=str(area))
@@ -64,14 +81,53 @@ def configure_production(cfg):
         step["cmssw_config"] = str(path)
 
 
-def production_sandbox(area, destination):
+def production_sandbox(area, destination, development=False):
     """Package runtime files from the dedicated build, excluding SCRAM and Git metadata."""
     temporary = destination.with_suffix(".tmp")
     with tarfile.open(temporary, "w:gz", compresslevel=2) as archive:
-        for name in ("python", "cfipython", "lib", "src"):
-            archive.add(area / name, arcname=name,
-                        filter=lambda entry: None if "__pycache__" in entry.name.split("/") else entry)
+        if development:
+            add_development_runtime(archive, area)
+        else:
+            for name in ("python", "cfipython", "lib", "src"):
+                archive.add(area / name, arcname=name,
+                            filter=lambda entry: None if "__pycache__" in entry.name.split("/") else entry)
     temporary.replace(destination)
+
+
+def add_development_runtime(archive, area):
+    # Development areas can contain other projects, outputs and private files.
+    arch = "el8_amd64_gcc12"
+    packages = ("DataFormats/L1TCorrelator", "DataFormats/L1TParticleFlow",
+                "L1Trigger/Phase2L1ParticleFlow", "L1Trigger/TrackTrigger",
+                "SimTracker/TrackTriggerAssociation", "PhysicsTools/HepMCCandAlgos",
+                "FastPUPPI/NtupleProducer")
+    def add(path):
+        if path.exists():
+            archive.add(path, arcname=str(path.relative_to(area)),
+                        filter=lambda entry: None if "__pycache__" in entry.name.split("/") else entry)
+
+    for group in sorted({pkg.split("/")[0] for pkg in packages}):
+        add(area / "python" / group / "__init__.py")
+    for pkg in packages:
+        add(area / "python" / pkg)
+        add(area / "cfipython" / arch / pkg)
+        if pkg != "FastPUPPI/NtupleProducer":
+            add(area / "src" / pkg / "python")
+        add(area / "src" / pkg / "data")
+    # The selected FastPUPPI script is transferred separately as input_cfg.
+    lib = area / "lib" / arch
+    prefixes = tuple(pkg.replace("/", "") for pkg in packages) + ("TrackTrigger",)
+    plugins = set()
+    for path in lib.iterdir():
+        if path.name.startswith(tuple(p + prefix for p in ("", "lib", "plugin") for prefix in prefixes)):
+            add(path)
+            plugins.add(path.name)
+    cache = lib / ".edmplugincache"
+    data = b"".join(line for line in cache.read_bytes().splitlines(True)
+                    if line.split() and line.split()[0].decode() in plugins)
+    info = tarfile.TarInfo(str(cache.relative_to(area)))
+    info.size = len(data)
+    archive.addfile(info, io.BytesIO(data))
 
 
 def required_branches(customizations):
@@ -632,6 +688,8 @@ def createTaskSetup(task_config, config_file):
 
         if task_config.production_area:
             production_job(mode, params, task_config)
+            if monitor.KEY.is_file():
+                monitor.snapshot(task_config, config_file)
         else:
             createJobSandbox(params)
             createCondorConfig(mode, params)
@@ -648,12 +706,25 @@ def submitTask(sub_name, task_config, dry_run=False):
     if task_config.crab:
         command = ["crab", "submit", str(conf / "crab.py")]
     else:
-        batch = f"{sub_name}_{task_config.version}_{task_config.task_name}"
+        batch = f"{task_config.task_name}_{sub_name}_{task_config.version}"
         command = ["condor_submit", "-batch-name", batch]
         if dry_run:
             command += ["-dry-run", str(conf / "condor.ads")]
         command.append(str(conf / "condorSubmit.sub"))
-    subprocess.run(command, check=True)
+    if task_config.crab or dry_run or not task_config.production_area or not monitor.KEY.is_file():
+        subprocess.run(command, check=True)
+        return
+    if not (conf / "monitor.json").is_file():
+        raise SystemExit("Run --create to snapshot the settings before submitting this task")
+    command.insert(1, "-terse")
+    result = subprocess.run(command, check=True, stdout=subprocess.PIPE, text=True)
+    print(result.stdout.strip())
+    try:
+        cluster = int(re.search(r"(?m)^\s*(\d+)\.\d+", result.stdout)[1])
+        monitor.register(task_config, cluster, batch)
+        print(f"Recorded cluster {cluster} in the production monitor")
+    except Exception as exc:
+        print(f"Already submitted. Do not resubmit. Monitor error: {exc}", file=sys.stderr)
 
 
 def getCondorCluster(task_config):
@@ -853,7 +924,7 @@ def main():
         if common.get("production_area") and any(not task.crab for task in task_configs):
             base = Path(task_configs[0].task_base_dir)
             base.mkdir(parents=True, exist_ok=True)
-            production_sandbox(common["runtime_path"], base / "sandbox.tgz")
+            production_sandbox(common["runtime_path"], base / "sandbox.tgz", common["development_area"])
         for task_conf in task_configs:
             print('-- Creating task {}'.format(task_conf.task_name))
             # 1 create local dir
@@ -884,6 +955,16 @@ def main():
             print('   out dir: {}'.format(task_conf.output_dir))
     elif opt.DOC:
         printDoc(task_configs)
+
+    if (opt.SUBMIT or opt.STATUS) and monitor.KEY.is_file() and any(
+            task.production_area and not task.crab for task in task_configs):
+        # Use the lxplus Python environment even when cmsenv is active.
+        try:
+            subprocess.run(["/usr/bin/python3", "-I", str(REPO / "production_monitor.py")],
+                           check=True, env={k: v for k, v in os.environ.items()
+                                            if k not in ("LD_LIBRARY_PATH", "LD_PRELOAD")})
+        except (OSError, subprocess.CalledProcessError) as exc:
+            print(f"Dashboard refresh failed: {exc}. Retry production_monitor.py only.", file=sys.stderr)
 
 if __name__ == "__main__":
     main()

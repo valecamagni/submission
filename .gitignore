@@ -1,3 +1,8 @@
 *.pyc
 /.cmssw-build
 /crab.log
+
+# Generated HTCondor work areas
+/gensim_infp/
+/fp/
+/fpinputs/

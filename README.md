@@ -1,5 +1,7 @@
 # CMS Phase-2 FastPUPPI ntuples
 
+[Setup](#setup-on-lxplus) · [100-event test](#100-event-m50-example) · [Submission](#submit-production-jobs) · [ROOT output](#output-files) · [Monitor](#private-production-monitor)
+
 ## Production workflow
 
 | Where | What happens |
@@ -9,11 +11,31 @@
 | HTCondor | Process the full sample in parallel. |
 | EOS | Find the final ROOT ntuples. |
 
-GitLab CI runs independently. You can start directly on lxplus.
+The two HTCondor stages are separate. The first produces FPinputs. Submit
+FastPUPPI after checking the first stage completed successfully. If you already
+have FPinputs, start with [option B](#b-select-existing-fpinputs).
+
+### GitLab CI
+
+A branch push runs the YAML, Python and shell checks. An open merge request
+uses the merge request pipeline instead of running duplicate branch checks.
+Changes to the production files listed in [.gitlab-ci.yml](.gitlab-ci.yml)
+also trigger a CMSSW build and independent configuration checks in merge requests.
+Manual pipelines run the build and checks too. The default sample is `m30`.
+Set `FP_INPUT` to an absolute ROOT path to check only FastPUPPI after the build.
+CI loads configurations with `edmConfigDump` without opening the ROOT file,
+processing events or submitting jobs. You can start directly on lxplus.
 
 ## Setup on lxplus
 
-Use a shell with EOS and HTCondor access. Stay on the same node after setup.
+Use a shell with EOS and HTCondor access. Choose one setup method. If you already have
+compiled areas, [reuse them for HTCondor](#reuse-compiled-afs-areas-for-htcondor)
+and skip `bash setup.sh`.
+
+### Build from scratch
+
+Stay on the same node after setup. By default the build lives in temporary storage
+and `.cmssw-build` stores its path.
 
 ```bash
 git clone -b feature/ci-validation git@gitlab.cern.ch:vcamagni/submission.git
@@ -22,6 +44,26 @@ bash setup.sh
 ```
 
 Setup builds CMSSW and downloads both FastPUPPI scripts. To list available samples, run `python3 tests/prepare_configs.py --list-samples`.
+
+### Reuse compiled AFS areas for HTCondor
+
+If this checkout is in `CMSSW_14_0_9/src/submission`, run `cmsenv` there before
+`submit.py --create`. With no selected setup build, the default EL8 areas are
+`~/CMSSW_15_1_0_pre4` for FPinputs and `~/EleMu/CMSSW_15_1_0_pre4` for ntuples.
+To override a saved build or choose different paths, set the release roots explicitly.
+
+```bash
+export INFP_AREA="$HOME/CMSSW_15_1_0_pre4"
+export FP_AREA="$HOME/EleMu/CMSSW_15_1_0_pre4"
+```
+
+For each stage, the explicit area takes priority over `CMSSW_BUILD`, then
+`.cmssw-build`, then the defaults above. Check the printed runtime path at
+`--create`. Workers use a fresh 140X release and receive the selected 151X
+production libraries and configurations. Rebuild changed C++ packages before
+creating jobs. The local pipeline test and CI still use the setup build.
+
+For a small run, follow the [100-event m50 example](#100-event-m50-example).
 
 ## Choose your starting point
 
@@ -80,7 +122,9 @@ Keep the `sample` selected above. In [submit_FP_151X.yaml](submit_FP_151X.yaml),
 
 ## Local validation
 
-Run **one** test on lxplus. Neither command submits jobs.
+Run **one** test on lxplus. Neither command submits jobs. This optional test
+runs `cmsRun` and builds fresh areas if no setup build is selected. It ignores
+`INFP_AREA` and `FP_AREA`. The `NEVENTS` setting below applies only to this test.
 
 **A — From LHE**, run all five steps.
 
@@ -99,6 +143,92 @@ Local tests and CI use the standard paths in [prepare_configs.py](tests/prepare_
 
 ## Submit production jobs
 
+Run all commands from the repository root. Use the same shell for both stages.
+
+| Option | Effect |
+| --- | --- |
+| `--create` | Reads the YAML, prepares the sandbox and job files, and creates the output directory if needed. Check the printed job count. |
+| `--dry-run` | Runs `condor_submit -dry-run` on the prepared submission and writes `condor.ads` in the task's `conf/` directory. It neither queues jobs nor runs `cmsRun`. |
+| `--submit` | Queues the prepared jobs. Repeating this can submit duplicates. |
+| `--status` | Reports the task's Condor status and output directory. |
+
+HTCondor batch names follow `<task>_<Common.name>_<version>`. For example,
+`m50_gensim_infp_151Xv0` and `m50_fp_v151Xv0` appear in `condor_q`.
+
+Repeat `--create` after changing settings or input files. The local task directory
+depends on the task name and version, so changing the EOS destination alone
+can still overwrite previously prepared job files.
+
+### 100-event m50 example
+
+Use this example instead of the general commands below. The checked-in
+[signal YAML](submit_GENSIM_INFP_151X.yaml) requests **one 100-event job for
+`m50`**. Check these settings before running a larger production.
+
+```yaml
+m50:
+  input_files:
+    - file:${LHE_BASE}/m50/m50.lhe
+  crab: False
+  splitting_mode: event_ranges
+  splitting_granularity: 100
+  job_flavor: workday
+  max_events: 100
+```
+
+The job count is the integer part of their ratio. Choose an exact multiple
+because any remainder is skipped. Use a fresh EOS destination for each test.
+
+After setup, prepare the first job and check for `queue 1`.
+
+```bash
+sample=m50
+export INFP_OUTPUT="/eos/user/${USER:0:1}/$USER/test_m50_100/inputs"
+export FP_OUTPUT="/eos/user/${USER:0:1}/$USER/test_m50_100/ntuples"
+signal=submit_GENSIM_INFP_151X.yaml
+fp=submit_FP_151X.yaml
+python3 submit.py -f "$signal" --task "$sample" --create
+python3 submit.py -f "$signal" --task "$sample" --dry-run
+grep '^queue' gensim_infp/151Xv0/m50/conf/condorSubmit.sub
+```
+
+Submit once after a successful dry run.
+
+```bash
+python3 submit.py -f "$signal" --task "$sample" --submit
+python3 submit.py -f "$signal" --task "$sample" --status
+```
+
+Wait for success and check that the directory contains exactly one FPinput.
+FastPUPPI groups files per job, so leave its `splitting_granularity` unchanged.
+
+```bash
+ls -lh "$INFP_OUTPUT/m50/4STEPS/151Xv0/"
+python3 submit.py -f "$fp" --task "$sample" --create
+python3 submit.py -f "$fp" --task "$sample" --dry-run
+```
+
+After checking the input and job counts, submit the second job.
+
+```bash
+python3 submit.py -f "$fp" --task "$sample" --submit
+python3 submit.py -f "$fp" --task "$sample" --status
+```
+
+Once it succeeds, open the final file.
+
+```bash
+root -l "$FP_OUTPUT"/m50/FP/v151Xv0/perfNano_*.root
+```
+
+At the ROOT prompt, inspect the entry count and tracker muons. The YAML calls
+`addTkMu()`, but the automatic required-branch list does not check these branches.
+
+```cpp
+Events->GetEntries()
+Events->Scan("nTkMu:TkMu_pt:TkMu_eta:TkMu_phi", "", "", 10)
+```
+
 ### Produce FPinputs (A only)
 
 **If you chose B, [skip to FastPUPPI](#submit-fastpuppi-jobs).**
@@ -111,7 +241,7 @@ python3 submit.py -f submit_GENSIM_INFP_151X.yaml --task "$sample" --create
 python3 submit.py -f submit_GENSIM_INFP_151X.yaml --task "$sample" --dry-run
 ```
 
-**Check the count before submitting.** The default is 1,000,000 events at 250 events per job, or **4,000 jobs**.
+**Check the count before submitting.** For example, `m30` requests 1,000,000 events at 250 events per job, or **4,000 jobs**.
 For a smaller run, change `max_events` and `splitting_granularity` before `--create`.
 
 ```bash
@@ -166,3 +296,54 @@ Before `--create`, set `cmssw_config` to `configs/runInputs151X.py` for mode `IN
 or `configs/runPerformanceNTuple.py` for mode `FP`. Paths are relative to the repository root.
 
 </details>
+
+
+## Private production monitor
+
+### Open the dashboard
+
+Open your WebEOS `/production/` page, sign in with CERN SSO and select
+**Open dashboard** after entering your personal key. Retrieve it in a private
+lxplus terminal with `cat ~/private/fastpuppi-monitor/key`. Never share it or
+paste it into a URL. The browser decrypts the history in the current tab.
+Select **Lock** when finished.
+
+Search by sample, version, cluster or submission date. Filter by stage or job
+status. Expand **Settings, paths and logs** for a submission's configuration,
+output directory and log path. Reconstructed entries are labelled separately.
+Counts come from the Condor event logs. **Unknown** means the monitor has not
+seen a matching event for one or more jobs.
+
+### Recording and refresh
+
+The monitor is enabled for this checkout when `~/private/fastpuppi-monitor/key`
+exists. The directory must have owner-only AFS access. Keep the key outside
+Git and WebEOS. The private `site` file points to the dedicated WebEOS directory.
+The HTML template is [monitor/index.html](monitor/index.html).
+
+- `--create` snapshots the selected YAML settings, CMSSW paths, configuration
+  hashes, requested resources and Git revision. A modified-file list identifies
+  local changes but does not preserve their full contents.
+- Each successful HTCondor `--submit` records the cluster and batch. Dry runs
+  and CRAB submissions do not enter the history.
+- `--submit` and `--status` refresh the encrypted page from the Condor event
+  logs. Keep those logs until the job has reached a final state. For batches
+  up to 20 jobs, the monitor also reads validation summaries from stdout.
+- To refresh without submitting anything, run the command below from lxplus
+  in a clean shell. The browser refresh button reads the last published
+  snapshot. **Refresh** does not query Condor. Without a separate scheduler,
+  changes since the last publication appear after the next command above
+  or the manual refresh below.
+
+```bash
+/usr/bin/python3 -I production_monitor.py
+```
+
+The publisher uses the lxplus system Python and `cryptography`. It writes
+a single HTML file with an AES-GCM encrypted payload. The source template
+contains no submission history. Keep the private JSON records and key in AFS.
+The publisher replaces the destination's `index.html` on every refresh.
+
+The private backup `~/private/fastpuppi-monitor/index.html` also opens offline.
+Use the key only on the intended HTTPS site or in your trusted offline copy.
+If publishing fails, rerun only the refresh command. Resubmitting creates duplicates.

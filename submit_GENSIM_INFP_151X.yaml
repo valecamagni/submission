@@ -62,9 +62,9 @@ m50:
     - file:${LHE_BASE}/m50/m50.lhe
   crab: False
   splitting_mode: event_ranges
-  splitting_granularity: 250
+  splitting_granularity: 100
   job_flavor: workday
-  max_events: 1000000
+  max_events: 100
 
 m60:
   input_files:
