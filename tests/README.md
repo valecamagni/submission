@@ -75,27 +75,14 @@ Use a fresh directory when changing a pinned commit or release.
 | `LHE` | First input for the selected sample in `submit_GENSIM_INFP_151X.yaml` | Absolute path to the LHE input |
 | `CMSSW_BUILD` | Local build recorded by `bash setup.sh`, or a new temporary build | Directory containing a completed build |
 
-## Software and outputs
+## Output checks
 
-[setup.sh](../setup.sh) creates three SCRAM areas using `el8_amd64_gcc12`.
-Steps 4 and 5 use separate builds because EleMu has different `TkEm` and
-`PFTau` data formats. The setup pins exact commits on
-[production-infp-el8](https://github.com/valecamagni/cmssw/tree/production-infp-el8)
-and [production-fp-el8](https://github.com/valecamagni/cmssw/tree/production-fp-el8).
-Changing the sample does not require switching branches.
-
-| Steps | CMSSW | Configuration and plugins | Output |
-| --- | --- | --- | --- |
-| 1–3 | CMSSW_14_0_9 | [Production configurations](../configs/CMSSW_14_0_9) | `out_step1.root` through `out_step3.root` |
-| 4 | [15_1_0_pre4 inputs](https://github.com/valecamagni/cmssw/commit/dbac8aee03b4f67886c6df26b4269e9b5c13758b) | [FastPUPPI input configuration](https://github.com/p2l1pfp/FastPUPPI/commit/ac37b69b3ece44d94505495f953ea7fbe71ef9f4) | `inputs151X.root` |
-| 5 | [15_1_0_pre4 EleMu](https://github.com/valecamagni/cmssw/commit/56a829b3fea2d1ca77883220d3dfe4869f973131) | [FastPUPPI ntuple producer](https://github.com/valecamagni/FastPUPPI/commit/b0b8e1a3ed4f07878a4b6565c6d56385cdd84ff5) | `perfNano.root` |
-
-Each run prints the work directory containing configurations, logs, and
-ROOT files. [validate_output.py](validate_output.py) opens `perfNano.root`,
-reads the first entry of the `Events` tree, and checks the branches expected from the
-enabled tau producers, including `nGenTaus`,
-`nGenVisTaus`, and all 16 branches from `L1nnPuppiTaus_pfIdx0` through
-`L1nnPuppiTaus_pfIdx15`.
+See the [software and processing steps](../README.md#software-and-processing-steps)
+for the pinned revisions and intermediate files. The test stops if the
+generation filter leaves no events. The final check uses
+[validate_output.py](validate_output.py) and the generated
+`required_branches.txt` in the working directory. It reads the first event
+and checks the branches selected by the sample's tau producers.
 
 ## GitLab CI
 
