@@ -55,6 +55,7 @@ DYToTauTau_M-10To50_TuneCP5_14TeV-pythia8:
     - saveCands();
     - addGenLep([11,13,22]);
     - addTkEG();
+    - addTkMu();
     - addStaMu();
     - addGenTaus();
     - addGenTauConstituents(5);
@@ -77,6 +78,7 @@ DYToTauTau_M-50_TuneCP5_14TeV-pythia8:
     - saveCands();
     - addGenLep([11,13,22]);
     - addTkEG();
+    - addTkMu();
     - addStaMu();
     - addGenTaus();
     - addGenTauConstituents(5);
@@ -99,6 +101,7 @@ MinBias_TuneCP5_14TeV-pythia8:
     - saveCands();
     - addGenLep([11,13,22]);
     - addTkEG();
+    - addTkMu();
     - addStaMu();
     - addGenTaus();
     - addGenTauConstituents(5);
@@ -121,6 +124,7 @@ m20:
     - saveCands();
     - addGenLep([11,13,22]);
     - addTkEG();
+    - addTkMu();
     - addStaMu();
     - addGenTaus();
     - addGenTauConstituents(5);
@@ -143,6 +147,7 @@ m30:
     - saveCands();
     - addGenLep([11,13,22]);
     - addTkEG();
+    - addTkMu();
     - addStaMu();
     - addGenTaus();
     - addGenTauConstituents(5);
@@ -165,6 +170,7 @@ m40:
     - saveCands();
     - addGenLep([11,13,22]);
     - addTkEG();
+    - addTkMu();
     - addStaMu();
     - addGenTaus();
     - addGenTauConstituents(5);
@@ -187,6 +193,7 @@ m50:
     - saveCands();
     - addGenLep([11,13,22]);
     - addTkEG();
+    - addTkMu();
     - addStaMu();
     - addGenTaus();
     - addGenTauConstituents(5);
@@ -209,6 +216,7 @@ m60:
     - saveCands();
     - addGenLep([11,13,22]);
     - addTkEG();
+    - addTkMu();
     - addStaMu();
     - addGenTaus();
     - addGenTauConstituents(5);
@@ -231,6 +239,7 @@ m70:
     - saveCands();
     - addGenLep([11,13,22]);
     - addTkEG();
+    - addTkMu();
     - addStaMu();
     - addGenTaus();
     - addGenTauConstituents(5);
@@ -253,6 +262,7 @@ m80:
     - saveCands();
     - addGenLep([11,13,22]);
     - addTkEG();
+    - addTkMu();
     - addStaMu();
     - addGenTaus();
     - addGenTauConstituents(5);
@@ -275,6 +285,7 @@ m90:
     - saveCands();
     - addGenLep([11,13,22]);
     - addTkEG();
+    - addTkMu();
     - addStaMu();
     - addGenTaus();
     - addGenTauConstituents(5);
@@ -299,6 +310,7 @@ QCD_Pt20To30_PU200:
     - saveCands();
     - addGenLep([11,13,22]);
     - addTkEG();
+    - addTkMu();
     - addStaMu();
     - addGenTaus();
     - addGenTauConstituents(5);
@@ -323,6 +335,7 @@ QCD_Pt30To50_PU200:
     - saveCands();
     - addGenLep([11,13,22]);
     - addTkEG();
+    - addTkMu();
     - addStaMu();
     - addGenTaus();
     - addGenTauConstituents(5);
@@ -347,6 +360,7 @@ QCD_Pt50To80_PU200:
     - saveCands();
     - addGenLep([11,13,22]);
     - addTkEG();
+    - addTkMu();
     - addStaMu();
     - addGenTaus();
     - addGenTauConstituents(5);
@@ -371,6 +385,7 @@ QCD_Pt80To120_PU200:
     - saveCands();
     - addGenLep([11,13,22]);
     - addTkEG();
+    - addTkMu();
     - addStaMu();
     - addGenTaus();
     - addGenTauConstituents(5);
@@ -394,6 +409,7 @@ QCD_Pt120To170_PU200:
     - saveCands();
     - addGenLep([11,13,22]);
     - addTkEG();
+    - addTkMu();
     - addStaMu();
     - addGenTaus();
     - addGenTauConstituents(5);
@@ -418,6 +434,7 @@ QCD_Pt170To300_PU200:
     - saveCands();
     - addGenLep([11,13,22]);
     - addTkEG();
+    - addTkMu();
     - addStaMu();
     - addGenTaus();
     - addGenTauConstituents(5);
@@ -441,6 +458,7 @@ QCD_Pt300To470_PU200:
     - saveCands();
     - addGenLep([11,13,22]);
     - addTkEG();
+    - addTkMu();
     - addStaMu();
     - addGenTaus();
     - addGenTauConstituents(5);
@@ -465,6 +483,7 @@ QCD_Pt470To600_PU200:
     - saveCands();
     - addGenLep([11,13,22]);
     - addTkEG();
+    - addTkMu();
     - addStaMu();
     - addGenTaus();
     - addGenTauConstituents(5);
@@ -489,6 +508,7 @@ QCD_Pt600ToInf_PU200:
     - saveCands();
     - addGenLep([11,13,22]);
     - addTkEG();
+    - addTkMu();
     - addStaMu();
     - addGenTaus();
     - addGenTauConstituents(5);
@@ -512,6 +532,7 @@ TTToSemileptonic_PU200:
     - saveCands();
     - addGenLep([11,13,22]);
     - addTkEG();
+    - addTkMu();
     - addStaMu();
     - addGenTaus();
     - addGenTauConstituents(5);
@@ -535,6 +556,7 @@ TT_PU200:
     - saveCands();
     - addGenLep([11,13,22]);
     - addTkEG();
+    - addTkMu();
     - addStaMu();
     - addGenTaus();
     - addGenTauConstituents(5);
@@ -558,6 +580,7 @@ TTTo2L2Nu_TuneCP5_14TeV:
     - saveCands();
     - addGenLep([11,13,22]);
     - addTkEG();
+    - addTkMu();
     - addStaMu();
     - addGenTaus();
     - addGenTauConstituents(5);
@@ -581,6 +604,7 @@ DYToLL_M50_PU200:
     - saveCands();
     - addGenLep([11,13,22]);
     - addTkEG();
+    - addTkMu();
     - addStaMu();
     - addGenTaus();
     - addGenTauConstituents(5);
