@@ -1,16 +1,20 @@
-m20:
+production:
   stage: test
   tags: [cmssw-el8]
   timeout: 2h
   variables:
-    NEVENTS: "1"
+    SAMPLE: "m20"
+    NEVENTS: "5"
     NCPU: "2"
     BUILD_JOBS: "2"
   script:
     - set -o pipefail
-    - cmssw-el8 -- env NEVENTS="$NEVENTS" NCPU="$NCPU" BUILD_JOBS="$BUILD_JOBS" bash tests/test_m20.sh 2>&1 | tee m20.log
+    - >-
+      cmssw-el8 -- env SAMPLE="$SAMPLE" LHE="${LHE:-}" FP_INPUT="${FP_INPUT:-}"
+      NEVENTS="$NEVENTS" NCPU="$NCPU" BUILD_JOBS="$BUILD_JOBS"
+      bash tests/test_pipeline.sh 2>&1 | tee production.log
   artifacts:
     when: always
     paths:
-      - m20.log
+      - production.log
     expire_in: 1 week

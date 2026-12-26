@@ -1,10 +1,46 @@
-# Run the m20 production test on EL8
+# Run CMS production tests on EL8
 
-From the repository root on lxplus, run one event with two threads.
+Choose a sample from the production YAML files. To list the available
+names and input modes, run this command from the repository root on
+lxplus with Python 3 and PyYAML.
 
 ```bash
-cmssw-el8 -- env NEVENTS=1 NCPU=2 bash tests/test_m20.sh
+python3 tests/prepare_configs.py --list-samples
 ```
+
+## Run all five steps from LHE
+
+Samples with an LHE input in [the generation YAML](../submit_GENSIM_INFP_151X.yaml)
+and a matching [FastPUPPI task](../submit_FP_151X.yaml) support the full
+chain. These currently include `m20`, `m30`, `m40`, `m50`, `m60`, `m70`,
+`m80`, and `m90`. For example, run five events at the m30 mass point.
+
+```bash
+cmssw-el8 -- env SAMPLE=m30 NEVENTS=5 NCPU=2 bash tests/test_pipeline.sh
+```
+
+The test uses the first LHE file for the selected sample. Set `LHE` to
+override the path with a compatible input. To add a new mass point, add
+the same task name to both YAML files with its input and customizations.
+
+The generation filter can reject events. If step 2 produces an empty Events
+tree, the test stops before digitization. Increase `NEVENTS` and check the
+step 2 log if no events pass.
+
+## Run only FastPUPPI from an INFP ROOT file
+
+Every task in the FastPUPPI YAML supports step 5. For tasks without an
+LHE configuration, including the DY, QCD, MinBias, and top samples, supply
+an existing INFP file. Replace the example path with the absolute path
+to a compatible file for the selected sample.
+
+```bash
+cmssw-el8 -- env SAMPLE=QCD_Pt20To30_PU200 FP_INPUT=/path/to/inputs151X.root \
+    NEVENTS=1 bash tests/test_pipeline.sh
+```
+
+`FP_INPUT` skips steps 1–4. Do not set both `LHE` and `FP_INPUT`.
+Both modes use the sample's `inline_customize` settings.
 
 The first run downloads the required packages from GitHub and builds them
 in local scratch space. It needs CVMFS, Git with sparse checkout support,
@@ -15,30 +51,35 @@ or local patch files are required.
 ## Build once and reuse on the same node
 
 ```bash
-build=$(mktemp -d "${TMPDIR:-/tmp}/m20-build.XXXXXXXX")
+build=$(mktemp -d "${TMPDIR:-/tmp}/production-build.XXXXXXXX")
 cmssw-el8 -- bash tests/setup.sh "$build"
-cmssw-el8 -- env M20_BUILD="$build" bash tests/test_m20.sh --dry-run
-cmssw-el8 -- env M20_BUILD="$build" NEVENTS=1 NCPU=2 bash tests/test_m20.sh
+cmssw-el8 -- env CMSSW_BUILD="$build" SAMPLE=m30 bash tests/test_pipeline.sh --dry-run
+cmssw-el8 -- env CMSSW_BUILD="$build" SAMPLE=m30 NEVENTS=5 NCPU=2 bash tests/test_pipeline.sh
 ```
 
-A dry run prepares all five configurations without running `cmsRun`.
-Without `M20_BUILD`, it also builds the software. To reuse a successful
-one-command build, set `M20_BUILD` to the printed work directory.
+A dry run prepares the selected configurations without running `cmsRun`.
+Without `CMSSW_BUILD`, it also builds the software. To reuse a successful
+one-command build, set `CMSSW_BUILD` to the printed work directory.
 Use a fresh directory when changing a pinned commit or release.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
+| `SAMPLE` | `m20` | Task name in the FastPUPPI YAML |
+| `FP_INPUT` | Unset | Absolute path to an INFP ROOT file for step 5 only |
 | `NEVENTS` | 5 | Events to process |
 | `NCPU` | 4 | Requested threads |
 | `BUILD_JOBS` | 2 | Parallel SCRAM build jobs |
-| `LHE` | First m20 input in `submit_GENSIM_INFP_151X.yaml` | Absolute path to the LHE input |
-| `M20_BUILD` | New temporary build | Directory containing a completed build |
+| `LHE` | First input for the selected sample in `submit_GENSIM_INFP_151X.yaml` | Absolute path to the LHE input |
+| `CMSSW_BUILD` | New temporary build | Directory containing a completed build |
 
 ## Software and outputs
 
 [setup.sh](setup.sh) creates three SCRAM areas using `el8_amd64_gcc12`.
 Steps 4 and 5 use separate builds because EleMu has different `TkEm` and
-`PFTau` data formats. The links below identify the exact source revisions.
+`PFTau` data formats. The setup pins exact commits on
+[production-infp-el8](https://github.com/valecamagni/cmssw/tree/production-infp-el8)
+and [production-fp-el8](https://github.com/valecamagni/cmssw/tree/production-fp-el8).
+Changing the sample does not require switching branches.
 
 | Steps | CMSSW | Configuration and plugins | Output |
 | --- | --- | --- | --- |
@@ -48,14 +89,16 @@ Steps 4 and 5 use separate builds because EleMu has different `TkEm` and
 
 Each run prints the work directory containing configurations, logs, and
 ROOT files. [validate_output.py](validate_output.py) opens `perfNano.root`,
-reads the first entry of the `Events` tree, and checks for `nGenTaus`,
+reads the first entry of the `Events` tree, and checks the branches expected from the
+enabled tau producers, including `nGenTaus`,
 `nGenVisTaus`, and all 16 branches from `L1nnPuppiTaus_pfIdx0` through
 `L1nnPuppiTaus_pfIdx15`.
 
 ## GitLab CI
 
-[The m20 job](../.gitlab-ci.yml) runs one event and retains the log for
-one week. It requires a GitLab shell runner tagged `cmssw-el8` with the
+[The production job](../.gitlab-ci.yml) runs five events by default and retains
+`production.log` for one week. Set the pipeline variable `SAMPLE` to select
+a task and provide `FP_INPUT` for step 5 only. It requires a GitLab shell runner tagged `cmssw-el8` with the
 same CVMFS, GitHub, and EOS access as the interactive command. The runner
 must provide the `cmssw-el8` wrapper and a writable scratch directory.
 A GitHub push alone does not start this GitLab job.

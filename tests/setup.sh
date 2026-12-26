@@ -9,7 +9,7 @@ export GIT_TERMINAL_PROMPT=0
 release=CMSSW_15_1_0_pre4
 inputs="$parent/$release"
 ntuple="$parent/fp/$release"
-for area in "$parent/CMSSW_14_0_9" "$inputs" "$ntuple" "$parent/.m20-el8-ready"; do
+for area in "$parent/CMSSW_14_0_9" "$inputs" "$ntuple" "$parent/.production-el8-ready"; do
     [[ ! -e "$area" ]] || { echo "Already exists: $area" >&2; exit 1; }
 done
 
@@ -56,4 +56,4 @@ fetch_sources ntuple valecamagni/FastPUPPI b0b8e1a3ed4f07878a4b6565c6d56385cdd84
 for area in "$inputs" "$ntuple"; do
     (cd "$area/src" && scram b -j "${BUILD_JOBS:-2}")
 done
-touch "$parent/.m20-el8-ready"
+touch "$parent/.production-el8-ready"
