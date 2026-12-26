@@ -1,6 +1,12 @@
 workflow:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "web"'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
+      when: never
+    - if: '$CI_PIPELINE_SOURCE == "push"'
+
+stages: [check, build, test]
 
 variables:
   SAMPLE:
@@ -8,41 +14,78 @@ variables:
     description: "Signal mass (m20 to m90 in steps of 10) or a FastPUPPI YAML task."
   FP_INPUT:
     value: ""
-    description: "Leave empty for the full signal chain. For FastPUPPI only, enter an absolute INFP ROOT path accessible to the runner."
+    description: "Leave empty for the full signal chain. For FastPUPPI only, enter an absolute INFP ROOT path (the file is not opened)."
 
-validate:
-  stage: test
-  tags: [cvmfs, eos]
+default:
+  tags: [cvmfs]
   image:
     name: docker.io/cmssw/el8:x86_64@sha256:290147d234797b9c41ae024367fe5ee316a9d95c8aba93087d9f5e05851982dc
     entrypoint: [""]
-  timeout: 2h
-  variables:
-    NEVENTS: "5"
-    NCPU: "2"
-    BUILD_JOBS: "2"
+
+YAML:
+  stage: check
+  script: bash tests/ci.sh yaml
+
+Python:
+  stage: check
+  script: bash tests/ci.sh python
+
+Shell:
+  stage: check
   script:
-    - set -o pipefail
-    - echo "Validating $SAMPLE at $CI_COMMIT_SHA"
-    - |
-      test "$(rpm -E '%{rhel}')" = 8 || { echo "EL8 required"; exit 1; }
-      test -r /cvmfs/cms.cern.ch/cmsset_default.sh || { echo "CMS CVMFS unavailable"; exit 1; }
-      if [[ ! -d ${X509_CERT_DIR:-/etc/grid-security/certificates} ]]; then
-        export X509_CERT_DIR=/cvmfs/cms.cern.ch/grid/etc/grid-security/certificates
-        test -d "$X509_CERT_DIR" || { echo "Grid CA certificates unavailable"; exit 1; }
-        echo "Using grid CA certificates from $X509_CERT_DIR"
-      fi
-      if [[ "$SAMPLE" == m30 && -z ${FP_INPUT:-} && -z ${LHE:-} && -z ${LHE_BASE:-} && "$NEVENTS" =~ ^[1-5]$ ]]; then
-        export LHE="$CI_PROJECT_DIR/m30.lhe"
-        gzip -dc tests/m30.lhe.gz > "$LHE"
-      fi
-      bash tests/test_pipeline.sh 2>&1 | tee production.log
-    - |
-      echo "Copy these commands into a fresh lxplus shell:"
-      printf 'git clone %q submission && cd submission && git checkout --detach %q && bash setup.sh\n' "git@${CI_SERVER_HOST}:${CI_PROJECT_PATH}.git" "$CI_COMMIT_SHA"
-      printf 'sample=%q\n' "$SAMPLE"
+    - for file in setup*.sh tests/*.sh templates/*.sh; do bash -n "$file" || exit 1; done
+
+.production:
+  rules:
+    - &web
+      if: '$CI_PIPELINE_SOURCE == "web"'
+    - &merge
+      if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - .gitlab-ci.yml
+        - setup.sh
+        - submit.py
+        - submit_*151X.yaml
+        - configs/CMSSW_14_0_9/**/*
+        - templates/**/*
+        - tests/**/*
+
+CMSSW:
+  extends: .production
+  stage: build
+  timeout: 2h
+  script: bash tests/ci.sh build
   artifacts:
-    when: always
-    paths:
-      - production.log
-    expire_in: 1 week
+    paths: [areas.tar.gz, generated/]
+    expire_in: 1 day
+
+.signal:
+  stage: test
+  needs: [CMSSW]
+  rules:
+    - if: '$FP_INPUT'
+      when: never
+    - *web
+    - *merge
+
+LHE:
+  extends: .signal
+  script: bash tests/ci.sh 1
+
+GEN-SIM:
+  extends: .signal
+  script: bash tests/ci.sh 2
+
+DIGI-PU200:
+  extends: .signal
+  script: bash tests/ci.sh 3
+
+INFP:
+  extends: .signal
+  script: bash tests/ci.sh 4
+
+FastPUPPI:
+  extends: .production
+  stage: test
+  needs: [CMSSW]
+  script: bash tests/ci.sh 5

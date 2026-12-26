@@ -131,7 +131,40 @@ SAMPLE=QCD_Pt20To30_PU200 FP_INPUT=/absolute/path/to/inputs151X.root \
 
 The test variables `SAMPLE`, `LHE`, `FP_INPUT`, `NEVENTS` and `NCPU` do
 not select or resize batch jobs. Batch production uses `--task` and YAML
-settings. See the [test guide](tests/README.md) for the CI job and options.
+settings. Choose either `LHE` or `FP_INPUT` when overriding the input.
+
+### Local test options
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `SAMPLE` | `m20` | Task name in the FastPUPPI YAML |
+| `FP_INPUT` | Unset | Absolute path to an INFP ROOT file for step 5 only |
+| `NEVENTS` | 5 | Events to process |
+| `NCPU` | 4 | Requested threads |
+| `BUILD_JOBS` | 2 | Parallel SCRAM build jobs |
+| `LHE` | First input for the selected sample in `submit_GENSIM_INFP_151X.yaml` | Absolute path to the LHE input |
+| `CMSSW_BUILD` | Local build recorded by `bash setup.sh`, or a new temporary build | Directory containing a completed build |
+
+### Output checks
+
+See the [software and processing steps](#software-and-processing-steps)
+for the pinned revisions and intermediate files. The test stops if the
+generation filter leaves no events. The final check uses
+[validate_output.py](tests/validate_output.py) and the generated
+`required_branches.txt` in the working directory. It reads the first event
+and checks the branches selected by the sample's tau producers.
+
+### GitLab CI
+
+[GitLab CI](.gitlab-ci.yml) checks the production YAML, Python and Bash on
+pushes and merge requests. With an open merge request the MR pipeline
+replaces the branch pipeline. Relevant changes and manual runs also build
+CMSSW once and share the build with five parallel `edmConfigDump` jobs.
+Each loads one configuration without processing events. Run the local
+test above on lxplus to verify pileup access and ROOT output.
+
+For a manual run, select `SAMPLE` (default `m30`). Set `FP_INPUT` to an
+absolute INFP path for FastPUPPI only. The file need not exist on the runner.
 
 ## 4. Produce signal inputs with HTCondor
 
