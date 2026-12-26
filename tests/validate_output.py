@@ -21,10 +21,11 @@ def validate(path, required=None):
             return
         if events.GetEntry(0) <= 0:
             raise ValueError(f"Cannot read the first event in {path}")
+        required = [name.strip() for name in required if name.strip() and not name.lstrip().startswith("#")]
         missing = sorted(name for name in required if not events.GetBranch(name))
         if missing:
             raise ValueError(f"Missing required branches in {path}: {missing}")
-        print(f"Validated {path} with {entries} Events entries")
+        print(f"Validated {path} with {entries} Events entries and {len(required)} required branches")
 
 
 if __name__ == "__main__":

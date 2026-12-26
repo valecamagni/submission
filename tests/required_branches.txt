@@ -1,0 +1,39 @@
+# SoftTauID clustering with PF_key=L1PFCands
+L1PFCands_pt
+L1PFCands_eta
+L1PFCands_phi
+L1PFCands_pdgId
+L1PFCands_vz
+
+# SoftTauID generator matching
+# producer: addGenVisTaus
+GenVisTaus_pt
+GenVisTaus_eta
+GenVisTaus_phi
+GenVisTaus_mass
+GenVisTaus_charge
+GenVisTaus_status
+GenVtx_z
+
+# Existing FastPUPPI checks
+# producer: addGenTaus
+nGenTaus
+# producer: addGenVisTaus
+nGenVisTaus
+# producer: addNNPuppiTaus_v2
+L1nnPuppiTaus_pfIdx0
+L1nnPuppiTaus_pfIdx1
+L1nnPuppiTaus_pfIdx2
+L1nnPuppiTaus_pfIdx3
+L1nnPuppiTaus_pfIdx4
+L1nnPuppiTaus_pfIdx5
+L1nnPuppiTaus_pfIdx6
+L1nnPuppiTaus_pfIdx7
+L1nnPuppiTaus_pfIdx8
+L1nnPuppiTaus_pfIdx9
+L1nnPuppiTaus_pfIdx10
+L1nnPuppiTaus_pfIdx11
+L1nnPuppiTaus_pfIdx12
+L1nnPuppiTaus_pfIdx13
+L1nnPuppiTaus_pfIdx14
+L1nnPuppiTaus_pfIdx15

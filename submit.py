@@ -77,12 +77,13 @@ def production_sandbox(area, destination):
 def required_branches(customizations):
     producers = {line.split("(", 1)[0].strip() for line in customizations}
     required = []
-    if "addGenTaus" in producers:
-        required.append("nGenTaus")
-    if "addGenVisTaus" in producers:
-        required.append("nGenVisTaus")
-    if "addNNPuppiTaus_v2" in producers:
-        required.extend(f"L1nnPuppiTaus_pfIdx{i}" for i in range(16))
+    enabled = True
+    for line in (REPO / "tests/required_branches.txt").read_text().splitlines():
+        line = line.strip()
+        if line.startswith("# producer:"):
+            enabled = line.split(":", 1)[1].strip() in producers
+        elif enabled and line and not line.startswith("#"):
+            required.append(line)
     return required
 
 
