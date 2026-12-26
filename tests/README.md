@@ -77,7 +77,7 @@ Use a fresh directory when changing a pinned commit or release.
 
 ## Output checks
 
-See the [software and processing steps](../README.md#software-and-processing-steps)
+See the [software and processing steps](../PRODUCTION.md#software-and-processing-steps)
 for the pinned revisions and intermediate files. The test stops if the
 generation filter leaves no events. The final check uses
 [validate_output.py](validate_output.py) and the generated
