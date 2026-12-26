@@ -86,9 +86,9 @@ and checks the branches selected by the sample's tau producers.
 
 ## GitLab CI
 
-[The production job](../.gitlab-ci.yml) runs five events by default and retains
+[The validation job](../.gitlab-ci.yml) runs five events when started from the GitLab UI and retains
 `production.log` for one week. Set the pipeline variable `SAMPLE` to select
 a task and provide `FP_INPUT` for step 5 only. It requires a GitLab shell runner tagged `cmssw-el8` with the
 same CVMFS, GitHub, and EOS access as the interactive command. The runner
 must provide the `cmssw-el8` wrapper and a writable scratch directory.
-A GitHub push alone does not start this GitLab job.
+Pushes do not trigger validation. The GitLab form defaults to `m30`.

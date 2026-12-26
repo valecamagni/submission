@@ -1,26 +1,35 @@
 # Submit CMS Phase-2 production jobs
 
-Run these commands on **lxplus** with access to HTCondor and EOS.
-For signal samples, submit two batches in order. If you already have
-FastPUPPI input files, skip step 2.
+## Validate on CERN GitLab
 
-## 1. Set up once
+1. Open **Build → Pipelines → New pipeline** and select your branch.
+2. Set `SAMPLE` (for example `m30`). Leave `FP_INPUT` empty for the full
+   signal chain. For FastPUPPI only, enter the absolute path to an INFP ROOT file.
+3. Run the pipeline. When **validate** passes, open its log.
+
+GitLab tests five events and checks the output ROOT file. It never submits
+jobs. The project needs a [configured runner](tests/README.md#gitlab-ci).
+
+## Submit on lxplus
+
+You need access to HTCondor and EOS. For existing FastPUPPI inputs, skip step 2.
+
+### 1. Set up once
+
+Copy the commands at the end of the **validate** log into a fresh lxplus
+shell. They check out the tested commit, run setup and set `sample`.
+Stay in that shell for the steps below.
+
+If you use GitHub directly, run these commands instead.
 
 ```bash
 git clone -b feature/ci-validation https://github.com/valecamagni/submission.git
 cd submission
 bash setup.sh
-```
-
-Stay on the same lxplus node. Choose your sample once and use the same
-shell for the commands below. Signal samples range from `m20` to `m90`
-in steps of 10 GeV.
-
-```bash
 sample=m30
 ```
 
-## 2. Produce FastPUPPI inputs from signal LHE files
+### 2. Produce FastPUPPI inputs from signal LHE files
 
 **The default is 4,000 jobs per mass point.** For a smaller run, follow
 the [one-job example](PRODUCTION.md#41-start-with-one-small-batch-job).
@@ -43,7 +52,7 @@ python3 submit.py -f "$inputs" --task "$sample" --status
 **Wait for all jobs to finish successfully before step 3.** The next
 batch uses only the files present when you run `--create`.
 
-## 3. Produce the final ntuples
+### 3. Produce the final ntuples
 
 For signals, the [FP configuration](submit_FP_151X.yaml) already points
 to the output of step 2. For backgrounds, set `sample` to the YAML task
