@@ -1,10 +1,20 @@
-"""Private HTCondor history. Only encrypted data is copied to WebEOS."""
-import base64
+"""Private HTCondor history. Publish only to the owner-restricted WebEOS directory."""
+import os
+import sys
+
+# cmsenv can load CMSSW's libpython before the first extension import.
+# Restart the CLI only, leaving submit.py and its parent shell untouched.
+if __name__ == "__main__" and any(os.environ.get(k) for k in ("LD_LIBRARY_PATH", "LD_PRELOAD")):
+    clean = os.environ.copy()
+    clean.pop("LD_LIBRARY_PATH", None)
+    clean.pop("LD_PRELOAD", None)
+    os.execve("/usr/bin/python3", ["/usr/bin/python3", "-I", *sys.argv], clean)
+
+import pwd
 import collections
 import datetime
 import hashlib
 import json
-import os
 from pathlib import Path
 import re
 import subprocess
@@ -12,7 +22,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parent
 STORE = Path.home() / "private" / "fastpuppi-monitor"
-KEY = STORE / "key"
+SITE = STORE / "site"
 
 
 def now():
@@ -63,26 +73,89 @@ def register(task, cluster, batch, submitted=None):
         json.dump(entry, stream)
 
 
-def refresh(row):
-    log = Path(row["folder"]) / "logs" / ('condor.%s.log' % row["cluster"])
-    row["log"] = str(log)
+STEP_LIMIT = 20
+
+
+def log_tail(path):
+    try:
+        with path.open("rb") as stream:
+            stream.seek(max(0, os.fstat(stream.fileno()).st_size - 65536))
+            return stream.read().decode(errors="replace")
+    except FileNotFoundError:
+        return ""
+
+
+def running_tail(cluster, proc):
+    """Take a bounded snapshot, without opening a persistent output stream."""
+    try:
+        result = subprocess.run(
+            ["condor_tail", "-maxbytes", "65536", f"{int(cluster)}.{int(proc)}"],
+            capture_output=True, text=True, errors="replace", timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return result.stdout if result.returncode == 0 else ""
+
+
+def step_progress(row, proc, state, directory):
+    """Use only confirmed transitions. A completed cmsRun need not imply EOS success."""
+    prefix = directory / f"job.{row['cluster']}.{proc}"
+    names = ["FastPUPPI"] if row["stage"] == "FP" else ["LHE", "GEN-SIM", "DIGI-RAW", "FPinputs"]
+    progress = dict(proc=proc, state=state, names=names, complete=0, active=None)
+    if state == "Done":
+        progress["complete"] = len(names)
+        return progress
+    if state not in ("Running", "Failed", "Held", "Suspended"):
+        return progress
+    output = log_tail(Path(f"{prefix}.out"))
+    if state == "Running" and not output.strip():
+        output = running_tail(row["cluster"], proc)
+    for line in output.splitlines():
+        start = re.match(r"^(?:Running|Starting final configuration:) job_config(?:_step([1-4]))?_\d+\.py", line)
+        if start:
+            index = int(start[1] or 1) - 1
+            progress.update(complete=index, active=index)
+        elif line.startswith("Step complete: ") and line[-1:] in ("1", "2", "3"):
+            progress.update(complete=int(line[-1]), active=None)
+        elif line == "Processing complete" or line.startswith("Saving "):
+            progress.update(complete=len(names), active=None, transfer=True)
+    if state == "Failed":
+        tail = log_tail(Path(f"{prefix}.err"))
+        if "Begin Fatal Exception" in tail:
+            message = tail.rsplit("Begin Fatal Exception", 1)[1].split("----- End Fatal Exception")[0]
+            progress["error"] = message.partition("Exception Message:")[2].strip()[:600] or message.strip()[-600:]
+    return progress
+
+
+def event_states(log, cluster):
     states = {}
     if log.is_file():
         with log.open(errors="replace") as stream:
             for line in stream:
                 match = re.match(r"^(\d{3}) \((\d+)\.(\d+)\.\d+\)", line)
-                if not match or int(match[2]) != row["cluster"]:
+                if not match or int(match[2]) != cluster:
                     continue
                 code, proc = match[1], int(match[3])
                 if code == "005":
                     result = next(stream, "")
+                    if not result.strip():
+                        continue
                     states[proc] = "Done" if "Normal termination (return value 0)" in result else "Failed"
                 elif code in STATES:
                     states[proc] = STATES[code]
+    return states
+
+
+def refresh(row):
+    log = Path(row["folder"]) / "logs" / ('condor.%s.log' % row["cluster"])
+    row["log"] = str(log)
+    states = event_states(log, row["cluster"])
     counts = collections.Counter(states.values())
     if len(states) < row["jobs"]:
         counts["Unknown"] = row["jobs"] - len(states)
-    if counts["Done"] and row["jobs"] <= 20:
+    if row["jobs"] <= STEP_LIMIT and row.get("stage") in ("4STEPS", "FP"):
+        row["steps"] = [step_progress(row, proc, states.get(proc, "Unknown"), log.parent)
+                        for proc in range(row["jobs"])]
+    if counts["Done"] and row["jobs"] <= STEP_LIMIT:
         results = []
         for proc, state in states.items():
             if state != "Done":
@@ -106,8 +179,13 @@ PRIORITY = ("Failed","Held","Suspended","Running","Idle","Unknown","Removed","Do
 
 
 def publish():
-    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-    site = Path((STORE / "site").read_text().strip())
+    site = Path(SITE.read_text().strip())
+    owner = pwd.getpwuid(os.getuid()).pw_name
+    directives = (site / ".htaccess").read_text().splitlines()
+    rules = [line.strip() for line in directives if line.strip() and not line.lstrip().startswith("#")]
+    if rules != ["DirectoryIndex index.html", "AuthType openid-connect",
+                 f"Require claim preferred_username:{owner}"]:
+        raise SystemExit("WebEOS access rules differ from the verified owner-only configuration")
     rows = []
     for path in STORE.glob("[0-9]*.json"):
         row = json.loads(path.read_text())
@@ -119,14 +197,29 @@ def publish():
         rows.append(row)
     rows.sort(key=lambda r:r["submitted"], reverse=True)
     payload = json.dumps(dict(updated=now(), rows=rows)).encode()
-    nonce = os.urandom(12)
-    cipher = AESGCM(base64.b64decode(KEY.read_text().strip()))
-    sealed = base64.b64encode(nonce + cipher.encrypt(nonce, payload, None))
-    page = (ROOT / "monitor/index.html").read_bytes().replace(b"__HISTORY__", sealed)
+    # Escape HTML delimiters even inside a non-executable JSON script element.
+    safe = payload.replace(b"<", b"\\u003c")
+    page = (ROOT / "monitor/index.html").read_bytes().replace(b"__HISTORY__", safe)
     atomic(STORE / "index.html", page)
     atomic(site / "index.html", page, web=True)
     print(now(), len(rows), "submissions")
+    for row in rows:
+        for job in row.get("steps", []):
+            names, n, i = job["names"], job["complete"], job["active"]
+            label = names[i] if i is not None else ("EOS transfer" if job.get("transfer") else "")
+            print(f"{row['cluster']}.{job['proc']} {row['sample']} {job['state']} {label} "
+                  f"[{'#'*n}{'-'*(len(names)-n)}] {n}/{len(names)} steps complete")
+    return any(not row.get("finished") for row in rows)
 
 
 if __name__ == "__main__":
-    publish()
+    import argparse
+    import time
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--watch", action="store_true", help="Refresh every minute while jobs are pending")
+    args = parser.parse_args()
+    try:
+        while publish() and args.watch:
+            time.sleep(60)
+    except KeyboardInterrupt:
+        pass

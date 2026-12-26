@@ -39,12 +39,15 @@ Shell:
   rules:
     - &web
       if: '$CI_PIPELINE_SOURCE == "web"'
+    - &full_push
+      if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_TITLE =~ /\[full-ci\]/'
     - &merge
       if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
         - .gitlab-ci.yml
         - setup.sh
         - submit.py
+        - production_monitor.py
         - submit_*151X.yaml
         - configs/CMSSW_14_0_9/**/*
         - templates/**/*
@@ -66,6 +69,7 @@ CMSSW:
     - if: '$FP_INPUT'
       when: never
     - *web
+    - *full_push
     - *merge
 
 LHE:

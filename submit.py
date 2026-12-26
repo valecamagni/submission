@@ -2,6 +2,7 @@
 
 import io
 import optparse
+from collections import Counter
 import re
 import production_monitor as monitor
 import configparser
@@ -11,6 +12,7 @@ import shutil
 import subprocess
 import platform
 import tarfile
+import tempfile
 import warnings
 import getpass
 import shlex
@@ -81,17 +83,48 @@ def configure_production(cfg):
         step["cmssw_config"] = str(path)
 
 
+def check_el8_sandbox(path):
+    """Check the versioned glibc dependencies of the actual worker libraries."""
+    incompatible = []
+    with tarfile.open(path, "r|gz") as archive, tempfile.TemporaryDirectory() as scratch:
+        library = Path(scratch) / "library.so"
+        for member in archive:
+            if not (member.isfile() and member.name.startswith("lib/") and
+                    re.search(r"\.so(?:\.\d+)*$", member.name)):
+                continue
+            with archive.extractfile(member) as source, library.open("wb") as target:
+                shutil.copyfileobj(source, target)
+            result = subprocess.run(["readelf", "--wide", "--version-info", str(library)],
+                                    capture_output=True, text=True, env=dict(os.environ, LC_ALL="C"))
+            if result.returncode:
+                raise SystemExit(f"Cannot inspect {member.name}: {result.stderr.strip()}")
+            versions = re.findall(r"Name: GLIBC_(\d+)\.(\d+)", result.stdout)
+            required = max(((int(a), int(b)) for a, b in versions), default=(0, 0))
+            if required > (2, 28):
+                incompatible.append(f"{Path(member.name).name} (GLIBC_{required[0]}.{required[1]})")
+    if incompatible:
+        raise SystemExit("Incompatible with EL8 workers (glibc 2.28): " +
+                         ", ".join(incompatible) +
+                         ". Rebuild in cmssw-el8 and run --create again before submitting.")
+
+
 def production_sandbox(area, destination, development=False):
-    """Package runtime files from the dedicated build, excluding SCRAM and Git metadata."""
-    temporary = destination.with_suffix(".tmp")
-    with tarfile.open(temporary, "w:gz", compresslevel=2) as archive:
-        if development:
-            add_development_runtime(archive, area)
-        else:
-            for name in ("python", "cfipython", "lib", "src"):
-                archive.add(area / name, arcname=name,
-                            filter=lambda entry: None if "__pycache__" in entry.name.split("/") else entry)
-    temporary.replace(destination)
+    """Only replace the current sandbox after the candidate passes validation."""
+    with tempfile.NamedTemporaryFile(dir=destination.parent, delete=False) as stream:
+        temporary = Path(stream.name)
+    try:
+        with tarfile.open(temporary, "w:gz", compresslevel=2) as archive:
+            if development:
+                add_development_runtime(archive, area)
+            else:
+                for name in ("python", "cfipython", "lib", "src"):
+                    archive.add(area / name, arcname=name,
+                                filter=lambda entry: None if "__pycache__" in entry.name.split("/") else entry)
+        check_el8_sandbox(temporary)
+        temporary.replace(destination)
+    finally:
+        if temporary.exists():
+            temporary.unlink()
 
 
 def add_development_runtime(archive, area):
@@ -111,6 +144,9 @@ def add_development_runtime(archive, area):
     for pkg in packages:
         add(area / "python" / pkg)
         add(area / "cfipython" / arch / pkg)
+        # ROOT resolves custom methods such as PFTau::pfConstituents from these headers.
+        if pkg.startswith("DataFormats/"):
+            add(area / "src" / pkg / "interface")
         if pkg != "FastPUPPI/NtupleProducer":
             add(area / "src" / pkg / "python")
         add(area / "src" / pkg / "data")
@@ -688,7 +724,7 @@ def createTaskSetup(task_config, config_file):
 
         if task_config.production_area:
             production_job(mode, params, task_config)
-            if monitor.KEY.is_file():
+            if monitor.SITE.is_file():
                 monitor.snapshot(task_config, config_file)
         else:
             createJobSandbox(params)
@@ -711,13 +747,18 @@ def submitTask(sub_name, task_config, dry_run=False):
         if dry_run:
             command += ["-dry-run", str(conf / "condor.ads")]
         command.append(str(conf / "condorSubmit.sub"))
-    if task_config.crab or dry_run or not task_config.production_area or not monitor.KEY.is_file():
+    if task_config.crab or dry_run or not task_config.production_area or not monitor.SITE.is_file():
         subprocess.run(command, check=True)
         return
     if not (conf / "monitor.json").is_file():
         raise SystemExit("Run --create to snapshot the settings before submitting this task")
     command.insert(1, "-terse")
-    result = subprocess.run(command, check=True, stdout=subprocess.PIPE, text=True)
+    try:
+        result = subprocess.run(command, check=True, stdout=subprocess.PIPE, text=True)
+    except subprocess.CalledProcessError as exc:
+        if exc.stdout:
+            print(exc.stdout.strip(), file=sys.stderr)
+        raise SystemExit(f"condor_submit failed (exit {exc.returncode}). Check the queue before retrying.") from None
     print(result.stdout.strip())
     try:
         cluster = int(re.search(r"(?m)^\s*(\d+)\.\d+", result.stdout)[1])
@@ -737,21 +778,17 @@ def getCondorCluster(task_config):
     return clusterId
 
 
-def printStatus(clusterId):
-    condor_cmd = 'condor_q {}'.format(clusterId)
-    try:
-        print(subprocess.check_output(condor_cmd, shell=True))
-    except subprocess.CalledProcessError as e:
-        print('Command: {} FAILED!'.format(condor_cmd))
-        print(e.output)
-
-def printWait(task_conf, clusterId):
-    condor_cmd = 'condor_wait -wait 30 -status {}/logs/condor.{}.log'.format(task_conf.task_dir, clusterId)
-    try:
-        print(subprocess.check_output(condor_cmd, shell=True))
-    except subprocess.CalledProcessError as e:
-        print('Command: {} FAILED!'.format(condor_cmd))
-        print(e.output)
+def printStatus(task, cluster):
+    """Report live queue data and the latest known state after queue removal."""
+    subprocess.run(["condor_q", str(cluster)], check=True)
+    folder = Path(task.task_dir)
+    log = folder / "logs" / f"condor.{cluster}.log"
+    states = monitor.event_states(log, cluster)
+    if states:
+        print(f"Cluster {cluster}:", ", ".join(
+            f"{state} {n}" for state, n in Counter(states.values()).items()))
+    else:
+        print(f"Cluster {cluster}: waiting for the first event in {log}")
 
 
 def printDoc(task_configs):
@@ -935,6 +972,8 @@ def main():
         for task_conf in task_configs:
             submitTask(sub_name, task_conf, dry_run=True)
     elif opt.SUBMIT:
+        for base in {task.task_base_dir for task in task_configs if task.production_area and not task.crab}:
+            check_el8_sandbox(Path(base) / "sandbox.tgz")
         for task_conf in task_configs:
             print('-- Submitting task {}'.format(task_conf.task_name))
             # 1 create local dir
@@ -950,13 +989,12 @@ def main():
         for task_conf in task_configs:
             print('-- Status of task {}'.format(task_conf.task_name))
             clusterId = getCondorCluster(task_conf)
-            printStatus(clusterId)
-            printWait(task_conf, clusterId)
+            printStatus(task_conf, clusterId)
             print('   out dir: {}'.format(task_conf.output_dir))
     elif opt.DOC:
         printDoc(task_configs)
 
-    if (opt.SUBMIT or opt.STATUS) and monitor.KEY.is_file() and any(
+    if (opt.SUBMIT or opt.STATUS) and monitor.SITE.is_file() and any(
             task.production_area and not task.crab for task in task_configs):
         # Use the lxplus Python environment even when cmsenv is active.
         try:

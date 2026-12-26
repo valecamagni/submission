@@ -20,7 +20,8 @@ case "$1" in
         if [[ $1 == yaml ]]; then
             python3 -B tests/check_samples.py
         else
-            python3 -m py_compile submit.py tests/*.py configs/CMSSW_14_0_9/*.py
+            python3 -m py_compile submit.py production_monitor.py tests/*.py configs/CMSSW_14_0_9/*.py
+            python3 -B -m unittest discover -s tests -p 'test_*.py'
         fi
         ;;
     build)

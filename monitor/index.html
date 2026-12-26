@@ -3,18 +3,35 @@
 <meta name="referrer" content="no-referrer">
 <title>L1TauID · Production Monitor</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f3f6f9;color:#142b43;font:15px/1.5 system-ui,sans-serif}header{background:#102b46;color:white;border-top:4px solid #31d2b5}main,header>div{max-width:1160px;margin:auto;padding:32px 5%}h1{font-size:clamp(26px,4vw,40px);letter-spacing:-1px;margin:10px 0}small,label,summary{font-weight:600}header small{color:#69e0cf;letter-spacing:2px}p{margin:8px 0 16px}.panel,article,form{background:white;border:1px solid #dce3ed;border-radius:14px;padding:22px;margin-bottom:16px}form{max-width:530px;margin:7vh auto}input,select,button{font:inherit;padding:10px 14px;border-radius:8px;border:1px solid #c9d4df;background:white;color:inherit;max-width:100%}button,summary{cursor:pointer}button{background:#1058a1;color:white;border:none}input{flex:1;min-width:140px}.flex{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}#stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:12px}b{font-weight:650}strong{font-size:28px;display:block}.muted,time{color:#53687e;font-size:13px}h2{margin:0;font-size:22px}mark{background:#e3efff;color:#134e94;font-weight:650;border-radius:30px;padding:5px 12px;font-size:13px}mark.Done{background:#d6f6ed;color:#076650}mark.Held,mark.Failed,mark.Removed{background:#ffeadf;color:#96370a}article{overflow-wrap:anywhere}progress{width:100%;height:10px;accent-color:#008770}details{border-top:1px solid #e4eaf0;padding-top:12px;margin-top:14px}summary{color:#1058a1}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f7fa;border-radius:8px;padding:14px;font:13px/1.6 monospace}#error{color:#b12e22}#tools{margin-bottom:20px}#key{width:100%;margin:10px 0}#lock{background:#e0e9f3;color:#17395a}
+*{box-sizing:border-box}body{margin:0;background:#f3f6f9;color:#142b43;font:15px/1.5 system-ui,sans-serif}header{background:#102b46;color:white;border-top:4px solid #31d2b5}main,header>div{max-width:1160px;margin:auto;padding:32px 5%}h1{font-size:clamp(26px,4vw,40px);letter-spacing:-1px;margin:10px 0}small,label,summary{font-weight:600}header small{color:#69e0cf;letter-spacing:2px}p{margin:8px 0 16px}.panel,article{background:white;border:1px solid #dce3ed;border-radius:14px;padding:22px;margin-bottom:16px}input,select,button{font:inherit;padding:10px 14px;border-radius:8px;border:1px solid #c9d4df;background:white;color:inherit;max-width:100%}button,summary{cursor:pointer}button{background:#1058a1;color:white;border:none}input{flex:1;min-width:140px}.flex{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}#stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:12px}b{font-weight:650}strong{font-size:28px;display:block}.muted,time{color:#53687e;font-size:13px}h2{margin:0;font-size:22px}mark{background:#e3efff;color:#134e94;font-weight:650;border-radius:30px;padding:5px 12px;font-size:13px}mark.Done{background:#d6f6ed;color:#076650}mark.Held,mark.Failed,mark.Removed{background:#ffeadf;color:#96370a}article{overflow-wrap:anywhere}progress{width:100%;height:10px;accent-color:#008770}details{border-top:1px solid #e4eaf0;padding-top:12px;margin-top:14px}summary{color:#1058a1}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f7fa;border-radius:8px;padding:14px;font:13px/1.6 monospace}#tools{margin-bottom:20px}
+
+.pipeline{margin:16px 0}.track{display:flex;gap:5px;margin:8px 0}.step{flex:1;min-width:0;border-top:7px solid #dce3ed;padding:6px 2px;font-size:13px;font-weight:650;color:#53687e}.step.done{border-color:#05866f;color:#006a59}.step.active{border-color:#2172cb;color:#1058a1}.step.failed{border-color:#ca4c24;color:#a43110}.failure{color:#983611;background:#fff3ee}.step span{display:block;font-size:11px;font-weight:450}
 </style>
 <header><div><small>CMS PHASE-2　 /　 L1TauID</small><h1>FastPUPPI Production Monitor</h1><div id="stamp">Private history · HTCondor</div></div></header>
 <main>
-<form id="unlock"><h2>Unlock submission history</h2><p>Enter your personal key to decrypt the history in this browser tab.</p><label for="key">Access key</label><input id="key" type="password" autocomplete="off" required><button>Open dashboard</button><p id="error" role="alert"></p></form>
-<section id="app" hidden><div id="stats"></div>
-<div class="flex" id="tools"><input id="search" placeholder="Search by sample, version, cluster or date…" aria-label="Search"><select id="stage" aria-label="Stage"><option value="">All stages</option><option value="4STEPS">GENSIM → INFP</option><option value="FP">FastPUPPI</option></select><select id="status" aria-label="Status"><option value="">All statuses</option></select><button id="reload">Refresh</button><button id="lock">Lock</button></div>
+<section id="app"><div id="stats"></div>
+<div class="flex" id="tools"><input id="search" placeholder="Search by sample, version, cluster or date…" aria-label="Search"><select id="stage" aria-label="Stage"><option value="">All stages</option><option value="4STEPS">GENSIM → INFP</option><option value="FP">FastPUPPI</option></select><select id="status" aria-label="Status"><option value="">All statuses</option></select><button id="reload">Refresh</button></div>
 <div id="list"></div></section></main>
+<script id="snapshot" type="application/json">__HISTORY__</script>
 <script>
-const sealed="__HISTORY__", $=id=>document.getElementById(id), bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-let rows=[],secret;
+const $=id=>document.getElementById(id);
+let rows=[],lastUpdate;
 function el(parent,tag,text,cls=''){let n=document.createElement(tag);n.className=cls;n.textContent=text;parent.append(n);return n}
+function showSteps(parent,job){
+ const box=el(parent,'section','','pipeline'),line=el(box,'div','','flex between');
+ const {names,complete,active,state}=job;
+ let label=active!==null?names[active]:job.transfer?'EOS transfer':state==='Running'?'Waiting for step log':'';
+ el(line,'b','Job '+job.proc+' · '+state+(label?' · '+label:''));
+ el(line,'small',complete+' of '+names.length+' steps completed','muted');
+ const track=el(box,'div','','track');
+ names.forEach((name,i)=>{
+  const current=active===i,done=i<complete;
+  const cls=done?'done':current?(state==='Failed'?'failed':'active'):'';
+  const step=el(track,'div',name,'step '+cls);
+  el(step,'span',done?'Complete':current?state:'—');
+ });
+ if(job.error)el(box,'pre',job.error,'failure');
+}
 function render(){
  const matches=rows.filter(r=>(!$('stage').value||r.stage===$('stage').value)&&(!$('status').value||r.counts[$('status').value])&&[r.batch,r.cluster,r.version,r.sample,r.submitted].join(' ').toLowerCase().includes($('search').value.toLowerCase()));
  const total=k=>matches.reduce((n,r)=>n+(r.counts[k]||0),0);
@@ -27,22 +44,35 @@ function render(){
  el(line,'h2',r.sample+' · '+(r.stage==='FP'?'FastPUPPI':'GENSIM → INFP'));el(line,'mark',r.status,r.status);
  el(a,'time',new Date(r.submitted).toLocaleString('en-GB')+'　·　Cluster '+r.cluster+'　·　'+r.version);
  el(a,'p',(r.events?r.events+' events requested　·　':'')+r.jobs+(r.jobs===1?' job':' jobs')+'　·　'+Object.entries(r.counts).map(([s,n])=>s+' '+n).join(' · '));
- let bar=el(a,'progress','');bar.max=r.jobs;bar.value=r.counts.Done||0;bar.setAttribute('aria-label','Completed jobs');
+ if(r.steps?.length){for(const job of r.steps)showSteps(a,job)}
+ else{let bar=el(a,'progress','');bar.max=r.jobs;bar.value=r.counts.Done||0;bar.setAttribute('aria-label','Completed jobs')}
  let d=el(a,'details','');el(d,'summary','Settings, paths and logs');
  if(r.recovered)el(d,'p','Reconstructed from the Condor log, prepared files and available YAML. The original commit was not recorded.');
  for(const [title,data] of [['Batch',r.batch],['EOS output',r.output],['Results from job logs',r.results?.join('\n')],['Required branches',r.branches],['Condor log on lxplus',r.log],['CMSSW 151X area',r.area],['Prepared at',r.prepared],['Requested resources',r.resources],['Sample settings',r.settings],['CMSSW configurations',r.configs],['Git commit at preparation',r.commit],['Modified files',r.changes],['Configuration hashes (SHA-256)',r.hashes]]){
  if(data){el(d,'b',title);el(d,'pre',typeof data==='string'?data:JSON.stringify(data,null,2))}}
  }
 }
-async function openData(s){
- const blob=bytes(s),raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:blob.slice(0,12)},secret,blob.slice(12));
- const data=JSON.parse(new TextDecoder().decode(raw));rows=data.rows;
+function openData(data){
+ rows=data.rows;lastUpdate=data.updated;
  $('stamp').textContent='Last updated '+new Date(data.updated).toLocaleString('en-GB');
  const sel=$('status'),old=sel.value;sel.length=1;for(const k of new Set(rows.flatMap(r=>Object.keys(r.counts))))sel.add(new Option(k,k));sel.value=old;
- $('unlock').hidden=true;$('app').hidden=false;render()
+ render()
 }
-$('unlock').onsubmit=async e=>{e.preventDefault();try{secret=await crypto.subtle.importKey('raw',bytes($('key').value.trim()),'AES-GCM',false,['decrypt']);$('key').value='';await openData(sealed)}catch{$('error').textContent='Could not unlock the history. Check your key and try again.'}};
+openData(JSON.parse($('snapshot').textContent));
 for(let id of ['search','stage','status'])$(id).oninput=render;
-$('lock').onclick=()=>location.reload();
-$('reload').onclick=async()=>{try{const res=await fetch(location.href,{cache:'no-store'});await openData((await res.text()).match(/const sealed="([^"]+)"/)[1])}catch{$('stamp').textContent='Refresh failed. Reload the page to check your CERN sign-in.'}};
+async function refresh(){
+ try{
+  const response=await fetch(location.href,{cache:'no-store'});
+  if(!response.ok||response.redirected)throw Error('Sign-in required');
+  const html=await response.text();
+  const next=new DOMParser().parseFromString(html,'text/html').getElementById('snapshot');
+  const opened=[...document.querySelectorAll('article details')].map(d=>d.open);
+  openData(JSON.parse(next.textContent));
+  document.querySelectorAll('article details').forEach((d,i)=>d.open=!!opened[i]);
+ }catch{$('stamp').textContent='Refresh failed. Reload to sign in again. Last snapshot '+new Date(lastUpdate).toLocaleString('en-GB')}
+}
+$('reload').onclick=()=>location.protocol==='file:'?location.reload():refresh();
+setInterval(()=>{
+ if(!document.hidden&&location.protocol==='https:'&&rows.some(r=>!r.finished))refresh();
+},60000);
 </script></html>

@@ -17,7 +17,10 @@ have FPinputs, start with [option B](#b-select-existing-fpinputs).
 
 ### GitLab CI
 
-A branch push runs the YAML, Python and shell checks. An open merge request
+A branch push runs the YAML, Python (including unit tests) and shell checks.
+Include `[full-ci]` in the commit title to opt into the full build and configuration
+checks on that push. To run them without a commit, select **Build → Pipelines →
+New pipeline** in GitLab, select your branch and set the variables below. An open merge request
 uses the merge request pipeline instead of running duplicate branch checks.
 Changes to the production files listed in [.gitlab-ci.yml](.gitlab-ci.yml)
 also trigger a CMSSW build and independent configuration checks in merge requests.
@@ -28,7 +31,14 @@ processing events or submitting jobs. You can start directly on lxplus.
 
 ## Setup on lxplus
 
-Use a shell with EOS and HTCondor access. Choose one setup method. If you already have
+Start in a fresh Bash shell on CERN lxplus. You need CMS software on CVMFS,
+`cmssw-el8`, Python 3 with PyYAML, Git, `readelf`, a valid CERN login, read
+access to the selected LHE or FPinputs and pileup samples, and write access to
+your EOS destination. Real submissions also require HTCondor access. Check
+`klist` and `condor_q` before submitting. The WebEOS dashboard is optional.
+Keep the checkout and job logs in a persistent, writable directory, such as AFS.
+Allow space for the sandbox and logs. The temporary build needs local scratch space.
+Choose one setup method. If you already have
 compiled areas, [reuse them for HTCondor](#reuse-compiled-afs-areas-for-htcondor)
 and skip `bash setup.sh`.
 
@@ -38,11 +48,13 @@ Stay on the same node after setup. By default the build lives in temporary stora
 and `.cmssw-build` stores its path.
 
 ```bash
-git clone -b feature/ci-validation git@gitlab.cern.ch:vcamagni/submission.git
+git clone -b feature/ci-validation https://github.com/valecamagni/submission.git
 cd submission
 bash setup.sh
 ```
 
+Users with GitLab project access can instead clone
+`git@gitlab.cern.ch:vcamagni/submission.git` on the same branch.
 Setup builds CMSSW and downloads both FastPUPPI scripts. To list available samples, run `python3 tests/prepare_configs.py --list-samples`.
 
 ### Reuse compiled AFS areas for HTCondor
@@ -63,6 +75,20 @@ For each stage, the explicit area takes priority over `CMSSW_BUILD`, then
 production libraries and configurations. Rebuild changed C++ packages before
 creating jobs. The local pipeline test and CI still use the setup build.
 
+### Check EL8 compatibility
+
+Condor workers use EL8 with glibc 2.28. Both `--create` and `--submit` use
+`readelf` to inspect the shared libraries in the worker archive. If a library
+requires a newer glibc, the command stops and lists the affected files.
+A failed check during creation preserves the previous archive.
+
+Build changed production packages inside `cmssw-el8` with
+`SCRAM_ARCH=el8_amd64_gcc12`. The architecture name alone does not select
+the operating system. When switching from EL9, use a clean build so that
+SCRAM cannot reuse EL9 object files. Run `--create` again for the affected
+stage, then `--dry-run`. The glibc check covers versioned dependencies,
+while a CMSSW smoke test checks plugin initialization.
+
 For a small run, follow the [100-event m50 example](#100-event-m50-example).
 
 ## Choose your starting point
@@ -77,6 +103,10 @@ For a small run, follow the [100-event m50 example](#100-event-m50-example).
 ### A. Start from LHE files
 
 Edit [submit_GENSIM_INFP_151X.yaml](submit_GENSIM_INFP_151X.yaml). For `m30`, the input is `${LHE_BASE}/m30/m30.lhe`.
+The default inputs are in a CERN group area. If you do not have access,
+set `export LHE_BASE=/absolute/path/to/LHE` to your own readable directory
+containing `m30/m30.lhe` or `m50/m50.lhe`. Use a location readable on the
+worker for batch jobs. For a local test only, set `LHE` to one absolute file path.
 Change `Common.lhe_base` for all samples or `m30.input_files` for this sample only. Keep the `file:` prefix.
 
 Each job runs four configurations in order. The YAML field `Configuration` lists their paths.
@@ -126,7 +156,16 @@ Run **one** test on lxplus. Neither command submits jobs. This optional test
 runs `cmsRun` and builds fresh areas if no setup build is selected. It ignores
 `INFP_AREA` and `FP_AREA`. The `NEVENTS` setting below applies only to this test.
 
-**A — From LHE**, run all five steps.
+Run the quick checks from the repository root before processing events.
+
+```bash
+python3 -B tests/check_samples.py
+python3 -B -m unittest discover -s tests -p 'test_*.py'
+SAMPLE="$sample" bash tests/test_pipeline.sh --dry-run
+```
+
+**A — From LHE**, run all five steps. The generator filter can reject events.
+If the GEN-SIM output is empty, increase `NEVENTS` for the local test.
 
 ```bash
 SAMPLE="$sample" NEVENTS=5 bash tests/test_pipeline.sh
@@ -179,7 +218,10 @@ m50:
 The job count is the integer part of their ratio. Choose an exact multiple
 because any remainder is skipped. Use a fresh EOS destination for each test.
 
-After setup, prepare the first job and check for `queue 1`.
+After setup, prepare the first job and check for `queue 1`. Use a new
+destination on repeat runs to avoid mixing input files from different clusters.
+Keep the same shell variables through both submissions. Always pass `--task`
+for a single sample. Omitting it selects every task in the YAML.
 
 ```bash
 sample=m50
@@ -215,14 +257,18 @@ python3 submit.py -f "$fp" --task "$sample" --submit
 python3 submit.py -f "$fp" --task "$sample" --status
 ```
 
-Once it succeeds, open the final file.
+Once it succeeds, open the final file. If `root` is not on your path,
+activate a CMSSW environment in a separate EL8 shell first.
 
 ```bash
 root -l "$FP_OUTPUT"/m50/FP/v151Xv0/perfNano_*.root
 ```
 
-At the ROOT prompt, inspect the entry count and tracker muons. The YAML calls
-`addTkMu()`, but the automatic required-branch list does not check these branches.
+Open ROOT in a CMSSW environment. At the ROOT prompt, inspect the entry
+count and tracker muons. The automatic check includes the four branches
+below whenever `addTkMu()` is enabled. Event counts should match the FPinput.
+In a verified 100-event `m50` run, 30 events passed the generator filter and
+all 30 reached the final tree. The accepted count can vary across runs.
 
 ```cpp
 Events->GetEntries()
@@ -302,11 +348,12 @@ or `configs/runPerformanceNTuple.py` for mode `FP`. Paths are relative to the re
 
 ### Open the dashboard
 
-Open your WebEOS `/production/` page, sign in with CERN SSO and select
-**Open dashboard** after entering your personal key. Retrieve it in a private
-lxplus terminal with `cat ~/private/fastpuppi-monitor/key`. Never share it or
-paste it into a URL. The browser decrypts the history in the current tab.
-Select **Lock** when finished.
+Open the WebEOS `/production/` page and sign in with CERN SSO. The dashboard
+opens directly for the owner. All data is embedded in the HTML, so keep
+**Use .htaccess files** enabled, **Guest Access** disabled and the EOS
+directory restricted. Verify the owner can open the dashboard and a denied
+account cannot before publishing. The publisher checks the local rules but
+cannot verify the portal settings.
 
 Search by sample, version, cluster or submission date. Filter by stage or job
 status. Expand **Settings, paths and logs** for a submission's configuration,
@@ -314,11 +361,51 @@ output directory and log path. Reconstructed entries are labelled separately.
 Counts come from the Condor event logs. **Unknown** means the monitor has not
 seen a matching event for one or more jobs.
 
+### Follow a running job
+
+For batches of up to 20 jobs, the monitor uses a single `condor_tail` snapshot
+per running job per refresh when stdout has not yet been transferred. It reads
+at most 64 KiB with a five-second timeout. If the worker is unreachable or the
+last step marker is outside that window, the current step can remain unknown.
+[CERN Batch](https://batchdocs.web.cern.ch/changelog/index.html#end-of-november-2025-stdouterr-streaming-from-jobs-no-longer-supported)
+rejects submissions with `stream_output` or `stream_error` enabled. Recreate
+old submit files with `--create` before retrying.
+Each job has a separate progress bar for LHE, GEN-SIM, DIGI-RAW and FPinputs.
+The second submission has its own FastPUPPI bar. Segments count completed
+steps. Their duration and event counts can differ. A transfer failure can
+occur after all processing steps have completed. Expand the job card to find
+the log path. Large batches show aggregate job counts to limit log traffic.
+
+To update both the terminal and WebEOS every minute, run this from the
+repository root in an lxplus terminal after submission. You can leave `cmsenv` active.
+
+```bash
+/usr/bin/python3 -I production_monitor.py --watch
+```
+
+Keep the command running until the jobs finish. Ctrl+C stops only the watcher.
+The web page checks for new snapshots every minute while visible
+and jobs are pending. Older jobs can show their steps once Condor returns
+stdout. A missing marker leaves the current step unknown.
+
 ### Recording and refresh
 
-The monitor is enabled for this checkout when `~/private/fastpuppi-monitor/key`
-exists. The directory must have owner-only AFS access. Keep the key outside
-Git and WebEOS. The private `site` file points to the dedicated WebEOS directory.
+Skip this section to run without a dashboard. For a personal deployment,
+configure a dedicated WebEOS subdirectory and set its `.htaccess` to the
+following three lines, replacing `YOUR_CERN_USERNAME` with your login.
+
+```apache
+DirectoryIndex index.html
+AuthType openid-connect
+Require claim preferred_username:YOUR_CERN_USERNAME
+```
+
+After verifying access, create `~/private/fastpuppi-monitor/` under a private
+AFS ACL. Write the absolute EOS directory path as the only line in its `site`
+file. Run the publisher below and check that the page opens after SSO.
+
+The monitor is enabled for this checkout when `~/private/fastpuppi-monitor/site`
+exists. The directory must have owner-only AFS access. The private `site` file points to the dedicated WebEOS directory.
 The HTML template is [monitor/index.html](monitor/index.html).
 
 - `--create` snapshots the selected YAML settings, CMSSW paths, configuration
@@ -326,11 +413,11 @@ The HTML template is [monitor/index.html](monitor/index.html).
   local changes but does not preserve their full contents.
 - Each successful HTCondor `--submit` records the cluster and batch. Dry runs
   and CRAB submissions do not enter the history.
-- `--submit` and `--status` refresh the encrypted page from the Condor event
+- `--submit` and `--status` refresh the page from the Condor event
   logs. Keep those logs until the job has reached a final state. For batches
   up to 20 jobs, the monitor also reads validation summaries from stdout.
 - To refresh without submitting anything, run the command below from lxplus
-  in a clean shell. The browser refresh button reads the last published
+  with or without `cmsenv` active. The browser refresh button reads the last published
   snapshot. **Refresh** does not query Condor. Without a separate scheduler,
   changes since the last publication appear after the next command above
   or the manual refresh below.
@@ -339,11 +426,16 @@ The HTML template is [monitor/index.html](monitor/index.html).
 /usr/bin/python3 -I production_monitor.py
 ```
 
-The publisher uses the lxplus system Python and `cryptography`. It writes
-a single HTML file with an AES-GCM encrypted payload. The source template
-contains no submission history. Keep the private JSON records and key in AFS.
+The publisher uses the lxplus system Python. When needed,
+the command restarts itself without `LD_LIBRARY_PATH` and `LD_PRELOAD` to
+avoid loading CMSSW's Python libraries. Your shell environment is unchanged.
+An initial **Unknown** can appear before Condor writes the first log event.
+A monitor error does not cancel a submitted job. Check `condor_q` before retrying.
+The publisher writes
+a single HTML file protected by WebEOS access rules. The source template
+contains no submission history. Keep the private JSON records in AFS.
 The publisher replaces the destination's `index.html` on every refresh.
 
 The private backup `~/private/fastpuppi-monitor/index.html` also opens offline.
-Use the key only on the intended HTTPS site or in your trusted offline copy.
+Keep the offline copy private because it contains the full history.
 If publishing fails, rerun only the refresh command. Resubmitting creates duplicates.

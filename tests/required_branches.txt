@@ -37,3 +37,9 @@ L1nnPuppiTaus_pfIdx12
 L1nnPuppiTaus_pfIdx13
 L1nnPuppiTaus_pfIdx14
 L1nnPuppiTaus_pfIdx15
+
+# producer: addTkMu
+nTkMu
+TkMu_pt
+TkMu_eta
+TkMu_phi
