@@ -21,6 +21,7 @@ function showSteps(parent,job){
  const box=el(parent,'section','','pipeline'),line=el(box,'div','','flex between');
  const {names,complete,active,state}=job;
  let label=active!==null?names[active]:job.transfer?'EOS transfer':state==='Running'?'Waiting for step log':'';
+ if(job.stale)label='Last observed '+(label||'between steps');
  el(line,'b','Job '+job.proc+' · '+state+(label?' · '+label:''));
  el(line,'small',complete+' of '+names.length+' steps completed','muted');
  const track=el(box,'div','','track');
@@ -28,7 +29,7 @@ function showSteps(parent,job){
   const current=active===i,done=i<complete;
   const cls=done?'done':current?(state==='Failed'?'failed':'active'):'';
   const step=el(track,'div',name,'step '+cls);
-  el(step,'span',done?'Complete':current?state:'—');
+  el(step,'span',done?'Complete':current?(job.stale?'Last seen':state):'—');
  });
  if(job.error)el(box,'pre',job.error,'failure');
 }

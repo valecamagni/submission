@@ -161,20 +161,25 @@ Run the quick checks from the repository root before processing events.
 ```bash
 python3 -B tests/check_samples.py
 python3 -B -m unittest discover -s tests -p 'test_*.py'
-SAMPLE="$sample" bash tests/test_pipeline.sh --dry-run
 ```
 
 **A — From LHE**, run all five steps. The generator filter can reject events.
 If the GEN-SIM output is empty, increase `NEVENTS` for the local test.
 
 ```bash
+SAMPLE="$sample" bash tests/test_pipeline.sh --dry-run
 SAMPLE="$sample" NEVENTS=5 bash tests/test_pipeline.sh
 ```
 
-**B — From FPinputs**, run FastPUPPI only. Replace the example path with one ROOT file from the selected directory.
+**B — From FPinputs**, run FastPUPPI only. This example uses one file from
+the QCD directory above. For another task, change both `sample` and `input`.
+The dry run also needs `FP_INPUT` to select the FastPUPPI-only path.
 
 ```bash
-SAMPLE="$sample" FP_INPUT=/absolute/path/to/inputs151X.root NEVENTS=5 bash tests/test_pipeline.sh
+sample=QCD_Pt20To30_PU200
+input=/eos/cms/store/cmst3/group/l1tr/FastPUPPI/14_2_X/fpinputs_140X/v0/QCD_Pt20To30_PU200/inputs140X_1-10.root
+SAMPLE="$sample" FP_INPUT="$input" bash tests/test_pipeline.sh --dry-run
+SAMPLE="$sample" FP_INPUT="$input" NEVENTS=5 bash tests/test_pipeline.sh
 ```
 
 On success, the last line shows the local path to `perfNano.root`. If the test fails, check the log before submitting.
@@ -241,7 +246,11 @@ python3 submit.py -f "$signal" --task "$sample" --submit
 python3 submit.py -f "$signal" --task "$sample" --status
 ```
 
-Wait for success and check that the directory contains exactly one FPinput.
+Wait for `Cluster <id>: Done 1` from `--status` and check that the directory
+contains exactly one FPinput. If the cluster is idle or running, repeat only
+`--status`. The job log is `gensim_infp/151Xv0/m50/logs/condor.<id>.log`.
+A warning about memory being adjusted to 12 GB for four cores can accompany
+a successful submission. Look for the cluster ID before deciding to retry.
 FastPUPPI groups files per job, so leave its `splitting_granularity` unchanged.
 
 ```bash
@@ -257,8 +266,11 @@ python3 submit.py -f "$fp" --task "$sample" --submit
 python3 submit.py -f "$fp" --task "$sample" --status
 ```
 
-Once it succeeds, open the final file. If `root` is not on your path,
-activate a CMSSW environment in a separate EL8 shell first.
+Once it succeeds, open the final file. If ROOT is unavailable in the current
+shell, enter `cmssw-el8` from this checkout, run
+`cd "$(cat .cmssw-build)/fp/CMSSW_15_1_0_pre4/src"` and then `cmsenv`.
+With a precompiled area, use `cd "$FP_AREA/src"` instead. Keep `FP_OUTPUT`
+set to the same destination.
 
 ```bash
 root -l "$FP_OUTPUT"/m50/FP/v151Xv0/perfNano_*.root
@@ -301,6 +313,10 @@ Keep the same shell and continue with FastPUPPI below.
 ### Submit FastPUPPI jobs
 
 Choose the final EOS destination. Only files present at `--create` are included.
+The local `FP_INPUT` variable does not narrow a batch submission. For a
+single-file test, set the selected task's `input_directory` to an EOS
+directory containing only the desired ROOT file. Check both counts before
+submitting. The shared QCD directory can generate many jobs.
 
 ```bash
 export FP_OUTPUT="/eos/user/${USER:0:1}/$USER/cms-production/ntuples"
@@ -344,6 +360,27 @@ or `configs/runPerformanceNTuple.py` for mode `FP`. Paths are relative to the re
 </details>
 
 
+## Reference checks on lxplus
+
+The following runs used the production code at `799678b`. A fresh HTTPS clone
+and `bash setup.sh` were used for the last four rows. The counts are examples,
+not acceptance thresholds. The generator filter and simulation can change them.
+
+| Test | Input | Output Events | Total tracker muons |
+| --- | --- | ---: | ---: |
+| HTCondor, existing EL8 areas | 100 m50 LHE events | 30 | 98 |
+| Local full chain | 5 m30 LHE events | 2 | 4 |
+| Local FastPUPPI only | 5 QCD FPinput events | 5 | 6 |
+| HTCondor FastPUPPI only | 30 existing m50 FPinput events | 30 | 98 |
+| HTCondor full chain | 15 m50 LHE events, one job per stage | 5 | 14 |
+
+For the 15-event run, both `max_events` and `splitting_granularity` were set
+to 15 in a separate signal YAML. The main example still requests 100 events.
+Check that the final tree has as many entries as its FPinputs and that
+`nTkMu` matches the size of each tracker muon vector in every entry.
+The clean checkout was tested under a CERN account with CMS data access.
+A dry run also succeeded with an empty home directory and no monitor.
+
 ## Private production monitor
 
 ### Open the dashboard
@@ -366,7 +403,9 @@ seen a matching event for one or more jobs.
 For batches of up to 20 jobs, the monitor uses a single `condor_tail` snapshot
 per running job per refresh when stdout has not yet been transferred. It reads
 at most 64 KiB with a five-second timeout. If the worker is unreachable or the
-last step marker is outside that window, the current step can remain unknown.
+last step marker is outside that window, the last confirmed stage is labelled
+**Last observed**. A new execution attempt resets this information. Until
+the first marker arrives the current step can remain unknown.
 [CERN Batch](https://batchdocs.web.cern.ch/changelog/index.html#end-of-november-2025-stdouterr-streaming-from-jobs-no-longer-supported)
 rejects submissions with `stream_output` or `stream_error` enabled. Recreate
 old submit files with `--create` before retrying.

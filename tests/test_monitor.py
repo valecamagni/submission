@@ -79,6 +79,22 @@ class MonitorTest(unittest.TestCase):
             monitor.step_progress(row, 0, "Failed", Path(tmp))
             self.assertEqual(run.call_count, 2)
 
+    def test_last_observed_stage_is_reset_on_retry(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(monitor, "running_tail") as tail:
+            (Path(tmp) / "logs").mkdir()
+            log = Path(tmp) / "logs/condor.123.log"
+            log.write_text("001 (123.000.000) start\n")
+            row = dict(cluster=123, jobs=1, stage="4STEPS", folder=tmp)
+            tail.return_value = "Running job_config_step3_0.py"
+            monitor.refresh(row)
+            tail.return_value = ""
+            cached = monitor.refresh(row)["steps"][0]
+            self.assertTrue(cached["stale"])
+            self.assertEqual(cached["complete"], 2)
+            with log.open("a") as stream:
+                stream.write("004 (123.000.000) evicted\n001 (123.000.000) retry\n")
+            self.assertEqual(monitor.refresh(row)["steps"][0]["complete"], 0)
+
     def test_production_template_does_not_request_streaming(self):
         template = (submit.REPO / "templates/condorSubmit_PRODUCTION.sub").read_text()
         self.assertNotRegex(template.lower(), r"(?m)^\s*stream_(output|error)\s*=")

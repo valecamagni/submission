@@ -126,7 +126,7 @@ def step_progress(row, proc, state, directory):
     return progress
 
 
-def event_states(log, cluster):
+def event_states(log, cluster, attempts=None):
     states = {}
     if log.is_file():
         with log.open(errors="replace") as stream:
@@ -135,6 +135,8 @@ def event_states(log, cluster):
                 if not match or int(match[2]) != cluster:
                     continue
                 code, proc = match[1], int(match[3])
+                if code == "001" and attempts is not None:
+                    attempts[proc] += 1
                 if code == "005":
                     result = next(stream, "")
                     if not result.strip():
@@ -148,13 +150,25 @@ def event_states(log, cluster):
 def refresh(row):
     log = Path(row["folder"]) / "logs" / ('condor.%s.log' % row["cluster"])
     row["log"] = str(log)
-    states = event_states(log, row["cluster"])
+    attempts = collections.Counter()
+    states = event_states(log, row["cluster"], attempts)
     counts = collections.Counter(states.values())
     if len(states) < row["jobs"]:
         counts["Unknown"] = row["jobs"] - len(states)
     if row["jobs"] <= STEP_LIMIT and row.get("stage") in ("4STEPS", "FP"):
-        row["steps"] = [step_progress(row, proc, states.get(proc, "Unknown"), log.parent)
-                        for proc in range(row["jobs"])]
+        previous = {job["proc"]: job for job in row.get("steps", [])}
+        row["steps"] = []
+        for proc in range(row["jobs"]):
+            state = states.get(proc, "Unknown")
+            job = step_progress(row, proc, state, log.parent)
+            job["attempt"] = attempts[proc]
+            old = previous.get(proc, {})
+            # A bounded tail can miss the marker during a long cmsRun step.
+            if (state == "Running" and job["active"] is None and not job["complete"]
+                    and old.get("state") == "Running" and old.get("attempt") == attempts[proc]
+                    and (old.get("active") is not None or old.get("complete"))):
+                job = dict(old, stale=True)
+            row["steps"].append(job)
     if counts["Done"] and row["jobs"] <= STEP_LIMIT:
         results = []
         for proc, state in states.items():
@@ -190,9 +204,11 @@ def publish():
     for path in STORE.glob("[0-9]*.json"):
         row = json.loads(path.read_text())
         if not row.get("finished"):
+            previous = row.get("steps")
             refresh(row)
             if all(k in ("Failed","Removed","Done") for k in row["counts"]):
                 row["finished"] = now()
+            if row.get("finished") or previous != row.get("steps"):
                 atomic(path, json.dumps(row).encode())
         rows.append(row)
     rows.sort(key=lambda r:r["submitted"], reverse=True)
@@ -207,6 +223,8 @@ def publish():
         for job in row.get("steps", []):
             names, n, i = job["names"], job["complete"], job["active"]
             label = names[i] if i is not None else ("EOS transfer" if job.get("transfer") else "")
+            if job.get("stale"):
+                label = f"(last observed {label or 'between steps'})"
             print(f"{row['cluster']}.{job['proc']} {row['sample']} {job['state']} {label} "
                   f"[{'#'*n}{'-'*(len(names)-n)}] {n}/{len(names)} steps complete")
     return any(not row.get("finished") for row in rows)
