@@ -90,6 +90,11 @@ and checks the branches selected by the sample's tau producers.
 `production.log` for one week. Set the pipeline variable `SAMPLE` to select
 a task and provide `FP_INPUT` for step 5 only.
 
+For the default m30 validation, CI unpacks the first five events from
+the production m30 LHE file (`tests/m30.lhe.gz`). Setting `LHE`, `LHE_BASE`
+or `FP_INPUT` bypasses this fixture, as does requesting more than five events.
+Other samples use their configured inputs. Production always uses its own inputs.
+
 The CERN instance runner must have both `cvmfs` and `eos` tags enabled.
 The job runs directly in the pinned CMS EL8 container. It needs GitHub
 access and permission to read the selected input and pileup files.

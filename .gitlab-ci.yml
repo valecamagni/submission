@@ -27,6 +27,10 @@ validate:
     - |
       test "$(rpm -E '%{rhel}')" = 8 || { echo "EL8 required"; exit 1; }
       test -r /cvmfs/cms.cern.ch/cmsset_default.sh || { echo "CMS CVMFS unavailable"; exit 1; }
+      if [[ "$SAMPLE" == m30 && -z ${FP_INPUT:-} && -z ${LHE:-} && -z ${LHE_BASE:-} && "$NEVENTS" =~ ^[1-5]$ ]]; then
+        export LHE="$CI_PROJECT_DIR/m30.lhe"
+        gzip -dc tests/m30.lhe.gz > "$LHE"
+      fi
       bash tests/test_pipeline.sh 2>&1 | tee production.log
     - |
       echo "Copy these commands into a fresh lxplus shell:"
