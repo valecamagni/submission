@@ -1,18 +1,91 @@
 # Submission tools for batch job management (CERN HT-Condor & CMS CRAB)
 
-## How-to submit jobs
+## EL8 production on HTCondor
 
-Inline help:
+Run these commands from the repository root on lxplus. You need Python 3
+with PyYAML, Git, CVMFS, the `cmssw-el8` wrapper, HTCondor and access to
+the input and output storage. Build on a node with enough local scratch
+space. Run the optional [pipeline test](tests/README.md) before production.
 
-`python3 submit.py --help`
+```bash
+bash setup.sh
+SAMPLE=m30 NEVENTS=5 NCPU=2 bash tests/test_pipeline.sh
+```
 
-Create the Job configuration using the command:
+The setup downloads pinned sources and compiles the INFP and FastPUPPI
+areas separately. It records the temporary build path in the ignored
+`.cmssw-build` file. Stay on the same node for job creation. To use an
+existing build instead, export `CMSSW_BUILD=/absolute/path/to/build`.
+For an explicit new build directory, create it first and run
+`bash setup.sh "$CMSSW_BUILD"`. Only the no-argument form updates the
+local pointer.
 
-`python3 submit.py -f submit.yaml --create`
+### Create and check the signal jobs
 
-Submit the jobs to the queues via the command:
+```bash
+python3 submit.py -f submit_GENSIM_INFP_151X.yaml --task m30 --create
+python3 submit.py -f submit_GENSIM_INFP_151X.yaml --task m30 --dry-run
+```
 
-`python submit.py -f submit.yaml --submit`
+Check the job count before submitting. The default m30 production processes
+1,000,000 input events in 4,000 jobs of 250 events each. For a small trial,
+copy the YAML and set `max_events` and `splitting_granularity` to 5 for
+the selected task and use `ncpu: 2`. The generation filter can reject
+all events in a small trial. Increase the number of events if this happens. Use a separate version for trial outputs. Use the same
+YAML and task selection for every command. Omitting `--task` selects
+**all tasks** in `Common.tasks`. Repeat `--task` to select several samples.
+
+`--create` writes the configurations and a runtime archive under
+`<name>/<version>/`. The worker receives the archive and its own
+configuration files through HTCondor. Steps 1–3 use CMSSW_14_0_9 from
+CVMFS. Step 4 loads the INFP archive in CMSSW_15_1_0_pre4. The worker
+does not need access to the build directory. Keep the generated files
+available until all jobs finish. Use a new version when changing a
+production that is still queued.
+
+`--dry-run` asks HTCondor to parse the generated submit file and saves
+the job descriptions in `conf/condor.ads` without queueing jobs.
+Only run the following commands when ready to submit.
+
+```bash
+python3 submit.py -f submit_GENSIM_INFP_151X.yaml --task m30 --submit
+python3 submit.py -f submit_GENSIM_INFP_151X.yaml --task m30 --status
+```
+
+### Produce the ntuples
+
+Wait for the first batch to finish and verify the input files. The signal
+tasks in the FP YAML read the corresponding `4STEPS/151Xv0` output
+directories. If you changed that version, update `input_directory` too.
+Background tasks use their individual input directories.
+
+```bash
+python3 submit.py -f submit_FP_151X.yaml --task m30 --create
+python3 submit.py -f submit_FP_151X.yaml --task m30 --dry-run
+# Submit after reviewing the job count and input directory.
+python3 submit.py -f submit_FP_151X.yaml --task m30 --submit
+python3 submit.py -f submit_FP_151X.yaml --task m30 --status
+```
+
+### Storage and job settings
+
+Set these environment variables before `--create` to override the defaults.
+Use absolute paths. Worker nodes must be able to read the input files
+and write the output directory. EOS outputs are copied with `xrdcp`.
+
+| Variable | Default |
+| --- | --- |
+| `LHE_BASE` | Shared LHE directory under `/eos/cms/store/cmst3/group/l1tr/vcamagni/L1TauID/DATA/LHE` |
+| `BACKGROUND_BASE` | Shared DY and MinBias input directory specified by `Common.background_base` in the FP YAML |
+| `INFP_OUTPUT` | `/eos/user/<initial>/<username>/cms-production/inputs` |
+| `FP_OUTPUT` | `/eos/user/<initial>/<username>/cms-production/ntuples` |
+
+Each output name includes the Condor cluster and process IDs. Check
+`<name>/<version>/<task>/logs/` for stdout, stderr and the Condor event log.
+The YAML controls CPU count, memory, splitting and job flavour. The
+`production_area` field selects the runtime archive (`inputs` or `ntuple`).
+The tasks in `submit_INFP_151X.yaml` still use CRAB. They require a CRAB
+environment and are separate from the two HTCondor submissions above.
 
 ## Configuration file
 

@@ -9,15 +9,107 @@ import subprocess
 import platform
 import tarfile
 import warnings
-import git
-from process_pickler import pickler
+import getpass
+import shlex
+from pathlib import Path
+from string import Template
 
 import yaml
 
+REPO = Path(__file__).resolve().parent
+
+
 def parse_yaml(filename):
-    with open(filename, 'r') as stream:
-        cfgfile = yaml.load(stream, Loader=yaml.FullLoader)
-    return cfgfile
+    with open(filename) as stream:
+        cfg = yaml.safe_load(stream)
+    common = cfg["Common"]
+    if not common.get("production_area"):
+        return cfg
+    user = getpass.getuser()
+    base = f"/eos/user/{user[0]}/{user}/cms-production"
+    paths = {
+        "USER": user,
+        "INFP_OUTPUT": os.environ.get("INFP_OUTPUT", f"{base}/inputs"),
+        "FP_OUTPUT": os.environ.get("FP_OUTPUT", f"{base}/ntuples"),
+        "LHE_BASE": os.environ.get("LHE_BASE", common.get("lhe_base")),
+        "BACKGROUND_BASE": os.environ.get("BACKGROUND_BASE", common.get("background_base")),
+    }
+    if "output_dir_base" in common:
+        common["output_dir_base"] = Template(common["output_dir_base"]).substitute(paths)
+    for name in common["tasks"]:
+        task = cfg[name]
+        if "input_directory" in task:
+            task["input_directory"] = Template(task["input_directory"]).substitute(paths)
+        if "input_files" in task:
+            task["input_files"] = [Template(f).substitute(paths) for f in task["input_files"]]
+    return cfg
+
+
+def configure_production(cfg):
+    """Resolve the shared build only when creating jobs, never on worker nodes."""
+    marker = REPO / ".cmssw-build"
+    selected = os.environ.get("CMSSW_BUILD") or (marker.read_text().strip() if marker.is_file() else None)
+    if not selected:
+        raise SystemExit("Run bash setup.sh or set CMSSW_BUILD before --create")
+    build = Path(selected).resolve()
+    if not any((build / name).is_file() for name in (".production-el8-ready", ".m20-el8-ready")):
+        raise SystemExit(f"Incomplete EL8 build: {build}")
+    common = cfg["Common"]
+    area = {"inputs": build, "ntuple": build / "fp"}[common["production_area"]] / "CMSSW_15_1_0_pre4"
+    common["runtime_path"] = area
+    for step in cfg["Configuration"]:
+        path = REPO / Template(step["cmssw_config"]).substitute(AREA=str(area))
+        if not path.is_file():
+            raise SystemExit(f"Missing configuration: {path}")
+        step["cmssw_config"] = str(path)
+
+
+def production_sandbox(area, destination):
+    """Package runtime files from the dedicated build, excluding SCRAM and Git metadata."""
+    temporary = destination.with_suffix(".tmp")
+    with tarfile.open(temporary, "w:gz", compresslevel=2) as archive:
+        for name in ("python", "cfipython", "lib", "src"):
+            archive.add(area / name, arcname=name,
+                        filter=lambda entry: None if "__pycache__" in entry.name.split("/") else entry)
+    temporary.replace(destination)
+
+
+def required_branches(customizations):
+    producers = {line.split("(", 1)[0].strip() for line in customizations}
+    required = []
+    if "addGenTaus" in producers:
+        required.append("nGenTaus")
+    if "addGenVisTaus" in producers:
+        required.append("nGenVisTaus")
+    if "addNNPuppiTaus_v2" in producers:
+        required.extend(f"L1nnPuppiTaus_pfIdx{i}" for i in range(16))
+    return required
+
+
+def production_files(task, proc):
+    conf = Path(task.task_dir) / "conf"
+    files = [Path(task.task_base_dir) / "sandbox.tgz", conf / "params.sh", conf / "validate_output.py"]
+    if task.production_area == "ntuple":
+        files.append(conf / "required_branches.txt")
+    for index in range(len(task.cmssw_configs)):
+        suffix = f"_step{index+1}" if len(task.cmssw_configs) > 1 else ""
+        files += [conf / f"input{suffix}_cfg.py", conf / f"job_config{suffix}_{proc}.py"]
+    return files
+
+
+def production_job(mode, params, task):
+    conf = Path(params["TEMPL_TASKCONFDIR"])
+    params["TEMPL_TRANSFER"] = ",".join(map(str, production_files(task, "$(ProcId)")))
+    with (conf / "params.sh").open("w") as stream:
+        for key, value in (("MODE", mode), ("OUTFILE", task.output_file_name), ("OUTDIR", task.output_dir)):
+            print(f"{key}={shlex.quote(str(value))}", file=stream)
+    if task.production_area == "ntuple":
+        required = required_branches(task.inline_customize)
+        (conf / "required_branches.txt").write_text("\n".join(required))
+    shutil.copy(REPO / "tests/validate_output.py", conf / "validate_output.py")
+    shutil.copy(REPO / "templates/run_PRODUCTION.sh", conf / "run.sh")
+    (conf / "run.sh").chmod(0o755)
+    createCondorConfig("PRODUCTION", params)
 
 
 class SandboxTarball(object):
@@ -103,6 +195,7 @@ class TaskConfig:
         common_config = cfgfile['Common']
         task_config = cfgfile[taskName]
 
+        self.production_area = common_config.get('production_area')
         self.task_name = taskName
         self.version = common_config['version']
         self.cmssw_configs = cfgfile['Configuration']
@@ -236,7 +329,14 @@ def getJobParams(mode, task_conf):
         if not task_conf.crab:
             if hasattr(task_conf, 'input_directory'):
                 print(('Reading input files from directory: {}'.format(task_conf.input_directory)))
-                input_files = ['root://eoscms.cern.ch/'+os.path.join(task_conf.input_directory, file_name) for file_name in os.listdir(task_conf.input_directory) if file_name.endswith('.root')]
+                directory = os.path.abspath(task_conf.input_directory)
+                prefix = "file:"
+                if directory.startswith("/eos/cms/"):
+                    prefix = "root://eoscms.cern.ch/"
+                elif directory.startswith(("/eos/user/", "/eos/home-")):
+                    prefix = "root://eosuser.cern.ch/"
+                input_files = [prefix + os.path.join(directory, name)
+                               for name in sorted(os.listdir(directory)) if name.endswith(".root")]
             elif hasattr(task_conf, 'input_dataset'):
                 print(('Reading input files from dataset: {}'.format(task_conf.input_dataset)))
                 input_files = getFilesForDataset(task_conf.input_dataset, site='T2_CH_CERN')
@@ -267,6 +367,8 @@ def getJobParams(mode, task_conf):
             print('preparing batch submission:')
             print('  # of files: {}'.format(len(input_files)))
             print('  # of jobs: {}'.format(n_jobs))
+            if not n_jobs:
+                raise SystemExit(f'No jobs for {task_conf.task_name}. Check inputs and splitting.')
             params['NJOBS'] = n_jobs
             params['TEMPL_JOBFLAVOR'] = task_conf.job_flavor
             params['INFILES'] = split_files
@@ -311,7 +413,7 @@ def getJobParams(mode, task_conf):
         if hasattr(task_conf, 'input_dataset'):
             params['TEMPL_INPUTDATASET'] = task_conf.input_dataset
         params['TEMPL_DATASETTAG'] = '{}_{}'.format(task_conf.task_name, task_conf.version)
-        if task_conf.output_dir_base is not None:
+        if task_conf.crab and task_conf.output_dir_base is not None:
             if task_conf.output_dir_base.startswith('/eos/cms'):
                 params['TEMPL_CRABOUTDIR'] = task_conf.output_dir_base.split('/eos/cms')[1].replace('/cmst3/', '/group/cmst3/')
             else:
@@ -331,7 +433,9 @@ def getJobParams(mode, task_conf):
                 print(("ERROR: {} not found in shell enviroment!".format(variable)))
                 sys.exit(11)
 
-        if not task_conf.crab:
+        if not task_conf.crab and not task_conf.production_area:
+            if mode == '4STEPS':
+                params['TEMPL_INFPAREA'] = get_from_env('INFP_AREA')
             params['TEMPL_SCRAMARCH'] = get_from_env('SCRAM_ARCH')
             params['TEMPL_CMSSWBASE'] = get_from_env('CMSSW_BASE')
             params['TEMPL_CMSSWVERSION'] = get_from_env('CMSSW_VERSION')
@@ -525,9 +629,12 @@ def createTaskSetup(task_config, config_file):
             createJobConfig(config['mode'], params, step_name, previous_step_out_file, out_file)
             previous_step_out_file = f'file:{out_file}'
 
-        createJobSandbox(params)
-        createCondorConfig(mode, params)
-        createJobExecutable(mode, params)
+        if task_config.production_area:
+            production_job(mode, params, task_config)
+        else:
+            createJobSandbox(params)
+            createCondorConfig(mode, params)
+            createJobExecutable(mode, params)
     else:
         # FIXME: should throw an error if more than 1 step used with crab
         shutil.copy(task_config.cmssw_configs[0]['cmssw_config'], '{}/conf/input_cfg.py'.format(task_config.task_dir))
@@ -535,24 +642,25 @@ def createTaskSetup(task_config, config_file):
     return
 
 
-def submitTask(sub_name, task_config):
-    submit_cmd = 'condor_submit {}/conf/condorSubmit.sub -batch-name {}_{}_{}'.format(task_config.task_dir, sub_name, task_config.version, task_config.task_name)
+def submitTask(sub_name, task_config, dry_run=False):
+    conf = Path(task_config.task_dir) / "conf"
     if task_config.crab:
-        submit_cmd = 'crab submit {}/conf/crab.py'.format(task_config.task_dir)
-    try:
-        output = subprocess.check_output(submit_cmd, shell=True).splitlines()
-    except subprocess.CalledProcessError as e:
-        print('Command: {} FAILED!'.format(submit_cmd))
-        output = e.output.splitlines()
-    for line in output:
-        print(line.decode('UTF-8'))
+        command = ["crab", "submit", str(conf / "crab.py")]
+    else:
+        batch = f"{sub_name}_{task_config.version}_{task_config.task_name}"
+        command = ["condor_submit", "-batch-name", batch]
+        if dry_run:
+            command += ["-dry-run", str(conf / "condor.ads")]
+        command.append(str(conf / "condorSubmit.sub"))
+    subprocess.run(command, check=True)
 
 
 def getCondorCluster(task_config):
     # clusterId = 529700
     condorLogs = [x for x in os.listdir(os.path.join(task_config.task_dir, 'logs')) if x.endswith('.log')]
-    condorLogs.sort()
-    clusterId = condorLogs[-1].split('.')[1]
+    if not condorLogs:
+        raise SystemExit(f"No Condor logs for {task_config.task_name} yet")
+    clusterId = max(int(name.split('.')[1]) for name in condorLogs)
     # print condorLogs
     return clusterId
 
@@ -575,6 +683,7 @@ def printWait(task_conf, clusterId):
 
 
 def printDoc(task_configs):
+    import git
     cmssw_src = os.path.join(os.environ['CMSSW_BASE'], 'src')
 
     cmssw_repo = git.Repo(cmssw_src)
@@ -628,6 +737,11 @@ class TaskManager:
         print(f"Configuring task {task_config}")
         job_dir = os.path.join(self.local_dir_base, f'{self.sub_name}_{task_config.version}_{task_config.task_name}_{cluster}_{job_id}')
         os.mkdir(job_dir)
+        if task_config.production_area:
+            for path in production_files(task_config, job_id):
+                shutil.copy(path, job_dir)
+            shutil.copy(Path(task_config.task_dir) / "conf/run.sh", job_dir)
+            return job_dir
         shutil.copy(f'{task_config.task_base_dir}/sandbox.tgz' , job_dir)
         shutil.copy(f'{task_config.task_base_dir}/cmssw_setup.sh' , job_dir)
         shutil.copy(f'{task_config.task_dir}/copy_files.sh' , job_dir)
@@ -647,7 +761,7 @@ class TaskManager:
             with open(stdout_file, "a") as stdout_f:
                 with open(stderr_file, "a") as stderr_f:
                     # Execute the script in the subprocess
-                    proc = subprocess.Popen(command, cwd=directory, stdout=stdout_f, stderr=stderr_f, env={})
+                    proc = subprocess.Popen(command, cwd=directory, stdout=stdout_f, stderr=stderr_f, env=None if task_config.production_area else {})
                     proc.wait()
             print(f'process return code: {proc.returncode}')
             return proc.returncode
@@ -662,19 +776,24 @@ class TaskManager:
         job_dir = self.configure(task_config, cluster, job)
         stdout_file = f'{job_dir}/local_{cluster}_{job}.out'
         stderr_file = f'{job_dir}/local_{cluster}_{job}.err'
-        cmsRunRet = 1
-        copyRet = 1
-        cmsRunRet = execute_script_in_dir(job_dir, ['sh', 'run.sh', str(cluster), str(job)], stdout_file, stderr_file)
-        if cmsRunRet == 0:
+        command = ['bash', 'run.sh', str(cluster), str(job)]
+        if task_config.production_area and subprocess.check_output(['rpm', '-E', '%{rhel}']).strip() != b'8':
+            command = ['cmssw-el8', '--'] + command
+        copyRet = execute_script_in_dir(job_dir, command, stdout_file, stderr_file)
+        if copyRet == 0 and not task_config.production_area:
             copyRet = execute_script_in_dir(job_dir, ['./copy_files.sh'], stdout_file, stderr_file)
         shutil.copy(stdout_file , f'{task_config.task_dir}/logs/')
         shutil.copy(stderr_file , f'{task_config.task_dir}/logs/')
         if copyRet == 0:
             shutil.rmtree(job_dir)
+        elif task_config.production_area:
+            raise RuntimeError(f"Local job failed. See {stderr_file}")
 
 
     def count_exec_files(self, task_config):
-        file_pattern = "job_config_*.py"
+        if task_config.production_area:
+            submit = Path(task_config.task_dir) / "conf/condorSubmit.sub"
+            return int(next(line.split()[1] for line in submit.read_text().splitlines() if line.startswith("queue ")))
         # Use glob to find files matching the pattern
         matching_files = glob.glob(f'{task_config.task_dir}/conf/job_config_*.py')
         return len(matching_files)
@@ -697,6 +816,7 @@ def main():
     parser = optparse.OptionParser(usage)
     parser.add_option('-f', '--file', dest='CONFIGFILE', help='specify the yaml configuration file')
     parser.add_option("--create", action="store_true", dest="CREATE", default=False, help="create the job configuration")
+    parser.add_option("--dry-run", action="store_true", dest="DRY_RUN", help="validate created HTCondor jobs without submitting")
     parser.add_option("--submit", action="store_true", dest="SUBMIT", default=False, help="submit the jobs to condor")
     parser.add_option("--status", action="store_true", dest="STATUS", default=False, help="check the status of the condor tasks")
     parser.add_option("--run-local", action="store_true", dest="RUN", default=False, help="run the tasks on the local host")
@@ -704,20 +824,21 @@ def main():
     parser.add_option('-j', '--jobs', dest='NJOBS', help='specify the # of parallel jobs for local processing', default=4)
     parser.add_option('-d', '--dir', dest='LOCALDIR', help='specify the top local directory for local jobs')
 
+    parser.add_option("--task", action="append", dest="TASKS", help="select one YAML task (repeatable)")
     global opt, args
     (opt, args) = parser.parse_args()
 
-    # cfgfile = ConfigParser.ConfigParser()
-    # cfgfile.optionxform = str
-    # 
-    # cfgfile.read(opt.CONFIGFILE)
-    
-    
-    cfgfile = {}
-    cfgfile.update(parse_yaml(opt.CONFIGFILE))
+    cfgfile = parse_yaml(opt.CONFIGFILE)
     
     sub_name = cfgfile['Common']['name']
     tasks = cfgfile['Common']['tasks']
+    if opt.TASKS:
+        for name in opt.TASKS:
+            if name not in tasks:
+                parser.error(f"Unknown task: {name}")
+        tasks = list(dict.fromkeys(opt.TASKS))
+    if opt.CREATE and cfgfile["Common"].get("production_area"):
+        configure_production(cfgfile)
     task_configs = []
     print(tasks)
     for task in tasks:
@@ -727,10 +848,20 @@ def main():
         print(task_conf)
 
     if opt.CREATE:
+        common = cfgfile["Common"]
+        if common.get("production_area") and any(not task.crab for task in task_configs):
+            base = Path(task_configs[0].task_base_dir)
+            base.mkdir(parents=True, exist_ok=True)
+            production_sandbox(common["runtime_path"], base / "sandbox.tgz")
         for task_conf in task_configs:
             print('-- Creating task {}'.format(task_conf.task_name))
             # 1 create local dir
             createTaskSetup(task_conf, cfgfile)
+    elif opt.DRY_RUN:
+        if any(task.crab for task in task_configs):
+            parser.error("--dry-run supports HTCondor tasks only")
+        for task_conf in task_configs:
+            submitTask(sub_name, task_conf, dry_run=True)
     elif opt.SUBMIT:
         for task_conf in task_configs:
             print('-- Submitting task {}'.format(task_conf.task_name))

@@ -4,7 +4,6 @@ set -eo pipefail
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
 sample=${SAMPLE:-m20}
-echo "Sample: $sample"
 dry=false
 case "$*" in
     --dry-run) dry=true ;;
@@ -12,7 +11,13 @@ case "$*" in
     *) echo "Usage: bash tests/test_pipeline.sh [--dry-run]" >&2; exit 2 ;;
 esac
 
-[[ $(rpm -E '%{rhel}') == 8 ]] || { echo 'Run inside cmssw-el8' >&2; exit 1; }
+if [[ $(rpm -E '%{rhel}') != 8 ]]; then
+    exec cmssw-el8 -- bash "$repo/tests/test_pipeline.sh" "$@"
+fi
+if [[ -z ${CMSSW_BUILD:-} && -f "$repo/.cmssw-build" ]]; then
+    CMSSW_BUILD=$(cat "$repo/.cmssw-build")
+fi
+echo "Sample: $sample"
 source /cvmfs/cms.cern.ch/cmsset_default.sh
 export SCRAM_ARCH=el8_amd64_gcc12
 work=$(realpath "$(mktemp -d "${TMPDIR:-/tmp}/production.XXXXXXXX")")
@@ -22,7 +27,7 @@ if [[ -n ${CMSSW_BUILD:-} ]]; then
     build=$(realpath -e "$CMSSW_BUILD")
     [[ -f "$build/.production-el8-ready" || -f "$build/.m20-el8-ready" ]] || { echo "Incomplete EL8 build: $build" >&2; exit 1; }
 else
-    bash "$repo/tests/setup.sh" "$build" 2>&1 | tee "$work/build.log"
+    bash "$repo/setup.sh" "$build" 2>&1 | tee "$work/build.log"
 fi
 cmssw140="$build/CMSSW_14_0_9"
 cmssw151="$build/CMSSW_15_1_0_pre4"

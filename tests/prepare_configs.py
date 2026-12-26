@@ -9,7 +9,7 @@ from pathlib import Path
 REPO_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_DIR))
 
-import yaml
+from submit import createJobConfig, parse_yaml, required_branches
 
 
 def main():
@@ -28,10 +28,8 @@ def main():
     parser.add_argument("--ncpu", type=int, default=4)
     args = parser.parse_args()
 
-    with (REPO_DIR / "submit_GENSIM_INFP_151X.yaml").open() as stream:
-        generation = yaml.safe_load(stream)
-    with (REPO_DIR / "submit_FP_151X.yaml").open() as stream:
-        fp = yaml.safe_load(stream)
+    generation = parse_yaml(REPO_DIR / "submit_GENSIM_INFP_151X.yaml")
+    fp = parse_yaml(REPO_DIR / "submit_FP_151X.yaml")
     samples = fp["Common"]["tasks"]
     if args.list_samples:
         for name in samples:
@@ -54,7 +52,6 @@ def main():
         parser.error(f"Missing, empty or unreadable input: {path}")
     print(f"Input for {args.sample}: {path}")
     customizations = fp[args.sample]["inline_customize"]
-    from submit import createJobConfig
 
     workdir = Path(args.workdir).resolve()
     cmssw151 = Path(args.cmssw151).resolve()
@@ -125,14 +122,7 @@ def main():
         print(f"Prepared {step}: {mode}")
 
     # Match the output checks to the producers enabled for this sample.
-    producers = {line.split("(", 1)[0].strip() for line in customizations}
-    required = []
-    if "addGenTaus" in producers:
-        required.append("nGenTaus")
-    if "addGenVisTaus" in producers:
-        required.append("nGenVisTaus")
-    if "addNNPuppiTaus_v2" in producers:
-        required.extend(f"L1nnPuppiTaus_pfIdx{i}" for i in range(16))
+    required = required_branches(customizations)
     (workdir / "required_branches.txt").write_text("\n".join(required))
 
     fp_area = Path(args.fp_area).resolve() if args.fp_area else cmssw151

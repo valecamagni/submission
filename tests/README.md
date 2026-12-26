@@ -1,5 +1,7 @@
 # Run CMS production tests on EL8
 
+For HTCondor production with the same build, see the [submission guide](../README.md).
+
 Choose a sample from the production YAML files. To list the available
 names and input modes, run this command from the repository root on
 lxplus with Python 3 and PyYAML.
@@ -52,13 +54,14 @@ or local patch files are required.
 
 ```bash
 build=$(mktemp -d "${TMPDIR:-/tmp}/production-build.XXXXXXXX")
-cmssw-el8 -- bash tests/setup.sh "$build"
+cmssw-el8 -- bash setup.sh "$build"
 cmssw-el8 -- env CMSSW_BUILD="$build" SAMPLE=m30 bash tests/test_pipeline.sh --dry-run
 cmssw-el8 -- env CMSSW_BUILD="$build" SAMPLE=m30 NEVENTS=5 NCPU=2 bash tests/test_pipeline.sh
 ```
 
 A dry run prepares the selected configurations without running `cmsRun`.
-Without `CMSSW_BUILD`, it also builds the software. To reuse a successful
+It builds the software if neither `CMSSW_BUILD` nor the local
+`.cmssw-build` file selects an existing build. To reuse a successful
 one-command build, set `CMSSW_BUILD` to the printed work directory.
 Use a fresh directory when changing a pinned commit or release.
 
@@ -70,11 +73,11 @@ Use a fresh directory when changing a pinned commit or release.
 | `NCPU` | 4 | Requested threads |
 | `BUILD_JOBS` | 2 | Parallel SCRAM build jobs |
 | `LHE` | First input for the selected sample in `submit_GENSIM_INFP_151X.yaml` | Absolute path to the LHE input |
-| `CMSSW_BUILD` | New temporary build | Directory containing a completed build |
+| `CMSSW_BUILD` | Local build recorded by `bash setup.sh`, or a new temporary build | Directory containing a completed build |
 
 ## Software and outputs
 
-[setup.sh](setup.sh) creates three SCRAM areas using `el8_amd64_gcc12`.
+[setup.sh](../setup.sh) creates three SCRAM areas using `el8_amd64_gcc12`.
 Steps 4 and 5 use separate builds because EleMu has different `TkEm` and
 `PFTau` data formats. The setup pins exact commits on
 [production-infp-el8](https://github.com/valecamagni/cmssw/tree/production-infp-el8)

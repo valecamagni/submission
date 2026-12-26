@@ -1,8 +1,16 @@
 #!/usr/bin/env bash
 # Build the three EL8 areas from pinned GitHub commits in an empty directory.
 set -eo pipefail
-[[ $(rpm -E '%{rhel}') == 8 ]] || { echo "Run inside cmssw-el8" >&2; exit 1; }
-parent=$(realpath -e "${1:?Usage: bash tests/setup.sh BUILD_DIRECTORY}")
+repo=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+if [[ $(rpm -E '%{rhel}') != 8 ]]; then
+    exec cmssw-el8 -- bash "$repo/setup.sh" "$@"
+fi
+if [[ $# == 0 ]]; then
+    parent=$(mktemp -d "${TMPDIR:-/tmp}/production-build.XXXXXXXX")
+else
+    parent=$(realpath -e "$1")
+fi
+echo "Building in $parent"
 source /cvmfs/cms.cern.ch/cmsset_default.sh
 export SCRAM_ARCH=el8_amd64_gcc12
 export GIT_TERMINAL_PROMPT=0
@@ -57,3 +65,7 @@ for area in "$inputs" "$ntuple"; do
     (cd "$area/src" && scram b -j "${BUILD_JOBS:-2}")
 done
 touch "$parent/.production-el8-ready"
+if [[ $# == 0 ]]; then
+    printf '%s\n' "$parent" > "$repo/.cmssw-build"
+fi
+echo "Ready. To select this build explicitly, export CMSSW_BUILD=$parent"

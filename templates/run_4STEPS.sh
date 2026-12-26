@@ -81,7 +81,7 @@ echo '...done!'
 echo 'Switching to CMSSW_15_1_0_pre4 for STEP3...'
 echo ${PWD}
 source /cvmfs/cms.cern.ch/cmsset_default.sh
-cd /afs/cern.ch/user/v/vcamagni/CMSSW_15_1_0_pre4
+cd "${INFPAREA:?Set the step 4 CMSSW area in params.sh}" || exit 1
 eval `scram runtime -sh`
 echo "Now using CMSSW version: CMSSW_15_1_0_pre4"
 

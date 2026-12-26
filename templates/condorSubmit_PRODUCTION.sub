@@ -1,0 +1,15 @@
+universe = vanilla
+executable = TEMPL_TASKCONFDIR/run.sh
+arguments = $(ClusterId) $(ProcId)
+output = TEMPL_TASKDIR/logs/job.$(ClusterId).$(ProcId).out
+error = TEMPL_TASKDIR/logs/job.$(ClusterId).$(ProcId).err
+log = TEMPL_TASKDIR/logs/condor.$(ClusterId).log
++JobFlavour = "TEMPL_JOBFLAVOR"
+request_cpus = TEMPL_NCPU
+request_memory = TEMPL_MEMORY
+MY.WantOS = "el8"
+should_transfer_files = YES
+when_to_transfer_output = ON_EXIT
+transfer_input_files = TEMPL_TRANSFER
+transfer_output_files = ""
+queue TEMPL_NJOBS
