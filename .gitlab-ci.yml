@@ -12,7 +12,10 @@ variables:
 
 validate:
   stage: test
-  tags: [cmssw-el8]
+  tags: [cvmfs, eos]
+  image:
+    name: docker.io/cmssw/el8:x86_64@sha256:290147d234797b9c41ae024367fe5ee316a9d95c8aba93087d9f5e05851982dc
+    entrypoint: [""]
   timeout: 2h
   variables:
     NEVENTS: "5"
@@ -21,9 +24,9 @@ validate:
   script:
     - set -o pipefail
     - echo "Validating $SAMPLE at $CI_COMMIT_SHA"
-    - >-
-      cmssw-el8 -- env SAMPLE="$SAMPLE" LHE="${LHE:-}" FP_INPUT="${FP_INPUT:-}"
-      NEVENTS="$NEVENTS" NCPU="$NCPU" BUILD_JOBS="$BUILD_JOBS"
+    - |
+      test "$(rpm -E '%{rhel}')" = 8 || { echo "EL8 required"; exit 1; }
+      test -r /cvmfs/cms.cern.ch/cmsset_default.sh || { echo "CMS CVMFS unavailable"; exit 1; }
       bash tests/test_pipeline.sh 2>&1 | tee production.log
     - |
       echo "Copy these commands into a fresh lxplus shell:"

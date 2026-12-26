@@ -2,13 +2,13 @@
 
 ## Validate on CERN GitLab
 
-1. Open **Build → Pipelines → New pipeline** and select your branch.
+1. Open [New pipeline](https://gitlab.cern.ch/vcamagni/submission/-/pipelines/new) and select your branch.
 2. Set `SAMPLE` (for example `m30`). Leave `FP_INPUT` empty for the full
    signal chain. For FastPUPPI only, enter the absolute path to an INFP ROOT file.
 3. Run the pipeline. When **validate** passes, open its log.
 
 GitLab tests five events and checks the output ROOT file. It never submits
-jobs. The project needs a [configured runner](tests/README.md#gitlab-ci).
+jobs. It uses the [shared CERN runner](tests/README.md#gitlab-ci).
 
 ## Submit on lxplus
 
