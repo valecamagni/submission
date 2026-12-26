@@ -27,6 +27,11 @@ validate:
     - |
       test "$(rpm -E '%{rhel}')" = 8 || { echo "EL8 required"; exit 1; }
       test -r /cvmfs/cms.cern.ch/cmsset_default.sh || { echo "CMS CVMFS unavailable"; exit 1; }
+      if [[ ! -d ${X509_CERT_DIR:-/etc/grid-security/certificates} ]]; then
+        export X509_CERT_DIR=/cvmfs/cms.cern.ch/grid/etc/grid-security/certificates
+        test -d "$X509_CERT_DIR" || { echo "Grid CA certificates unavailable"; exit 1; }
+        echo "Using grid CA certificates from $X509_CERT_DIR"
+      fi
       if [[ "$SAMPLE" == m30 && -z ${FP_INPUT:-} && -z ${LHE:-} && -z ${LHE_BASE:-} && "$NEVENTS" =~ ^[1-5]$ ]]; then
         export LHE="$CI_PROJECT_DIR/m30.lhe"
         gzip -dc tests/m30.lhe.gz > "$LHE"
