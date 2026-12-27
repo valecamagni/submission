@@ -2,6 +2,48 @@
 
 [Setup](#setup-on-lxplus) · [100-event test](#100-event-m50-example) · [Submission](#submit-production-jobs) · [ROOT output](#output-files) · [Monitor](#private-production-monitor)
 
+## Project overview
+
+This repository produces ROOT ntuples for studying the performance of the
+CMS Phase-2 Level-1 trigger on simulated events. Analysts can use the saved
+jets, taus and tracker muons to compare signal and background samples under
+pileup conditions.
+
+The workflow separates detector simulation from FastPUPPI ntuple production.
+Once the intermediate ROOT files (FPinputs) are available, you can change
+which objects to save and rerun FastPUPPI without repeating the simulation.
+
+## Key features
+
+- Select a sample and configure input paths, job splitting and output locations in YAML.
+- Test a few events locally on lxplus before scaling up with HTCondor.
+- Check the final ROOT tree for required branches and inspect tracker muon content.
+
+## Workflow architecture
+
+```mermaid
+flowchart TD
+    A["A · LHE files"] --> S["Stage 1 · Simulation and FPinput production"]
+    S --> I["FPinputs on EOS"]
+    B["B · Existing FPinputs"] --> F["Stage 2 · FastPUPPI"]
+    I --> F
+    F --> O["ROOT ntuples on EOS"]
+```
+
+For HTCondor, each stage requires a separate submission. On path A, check
+the FPinputs before submitting stage 2. Path B starts directly at stage 2.
+
+## Extensions to the original repository
+
+Compared with the `4STEPS` branch at `6d2dbdd`, this branch adds
+
+- a reproducible EL8 setup with pinned CMSSW package and FastPUPPI revisions,
+- GitLab CI configuration checks and local tests with real input files,
+- tracker muon output across all configured FastPUPPI samples,
+- EL8 library compatibility checks for HTCondor jobs, and
+- an optional [private monitor](#private-production-monitor) that records
+  submissions and shows the last observed processing step.
+
 ## Production workflow
 
 | Where | What happens |
@@ -11,9 +53,8 @@
 | HTCondor | Process the full sample in parallel. |
 | EOS | Find the final ROOT ntuples. |
 
-The two HTCondor stages are separate. The first produces FPinputs. Submit
-FastPUPPI after checking the first stage completed successfully. If you already
-have FPinputs, start with [option B](#b-select-existing-fpinputs).
+Choose [option A](#a-start-from-lhe-files) for LHE files or
+[option B](#b-select-existing-fpinputs) for existing FPinputs.
 
 ### GitLab CI
 
