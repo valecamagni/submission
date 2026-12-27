@@ -5,9 +5,9 @@
 ## Project overview
 
 This repository produces ROOT ntuples for studying the performance of the
-CMS Phase-2 Level-1 trigger on simulated events. Analysts can use the saved
-jets, taus and tracker muons to compare signal and background samples under
-pileup conditions.
+CMS Phase-2 Level-1 trigger on simulated events. The ntuples combine Level-1 objects,
+particle-flow candidates and generator information for comparisons of tau
+reconstruction in signal and background samples under pileup conditions.
 
 The workflow separates detector simulation from FastPUPPI ntuple production.
 Once the intermediate ROOT files (FPinputs) are available, you can change
@@ -17,7 +17,7 @@ which objects to save and rerun FastPUPPI without repeating the simulation.
 
 - Select a sample and configure input paths, job splitting and output locations in YAML.
 - Test a few events locally on lxplus before scaling up with HTCondor.
-- Check the final ROOT tree for required branches and inspect tracker muon content.
+- Check the final ROOT tree for required branches.
 
 ## Workflow architecture
 
@@ -39,7 +39,7 @@ Compared with the `4STEPS` branch at `6d2dbdd`, this branch adds
 
 - a reproducible EL8 setup with pinned CMSSW package and FastPUPPI revisions,
 - GitLab CI configuration checks and local tests with real input files,
-- tracker muon output across all configured FastPUPPI samples,
+- a shared [FastPUPPI configuration](#fastpuppi-settings) for 24 samples,
 - EL8 library compatibility checks for HTCondor jobs, and
 - an optional [private monitor](#private-production-monitor) that records
   submissions and shows the last observed processing step.
@@ -188,8 +188,26 @@ For another sample, set `sample` to its YAML task name. Check that its `input_di
 Keep the `sample` selected above. In [submit_FP_151X.yaml](submit_FP_151X.yaml), check these settings.
 
 - `input_directory` selects the FPinputs. For `m30` it already matches the default output of A.
-- `inline_customize` selects what to save, such as jets, taus and vertices.
+- `inline_customize` selects what to save, as detailed below.
 - `Configuration` points to [runPerformanceNTuple.py](https://github.com/valecamagni/FastPUPPI/blob/b0b8e1a3ed4f07878a4b6565c6d56385cdd84ff5/NtupleProducer/python/runPerformanceNTuple.py), downloaded from `valecamagni/FastPUPPI`.
+
+All 24 samples in `v151Xv0` use the following FastPUPPI customizations.
+
+| Ntuple content | Calls in `inline_customize` |
+| --- | --- |
+| Level-1 particle-flow candidates | `saveCands()` |
+| Seeded-cone jets and their constituents | `addSeededConeJets()`, `addJetConstituents(16)` |
+| Neural-network PUPPI taus | `addNNPuppiTaus_v2()` |
+| Track-matched electromagnetic objects (including TkEle), TkMu and standalone muons | `addTkEG()`, `addTkMu()`, `addStaMu()` |
+| Reconstructed vertices | `addVertexes()` |
+| Generator-level electrons, muons and photons | `addGenLep([11,13,22])` |
+| Generator-level taus and their constituents | `addGenTaus()`, `addGenTauConstituents(5)` |
+| Visible generator-level taus and their constituents | `addGenVisTaus()`, `addGenVisTausConstituents(5)` |
+
+**Pileup information** is sample-dependent. Only the two `DYToTauTau` samples
+and `MinBias_TuneCP5_14TeV-pythia8` enable `addPileupInfo()`. The other 21
+samples, including `m50`, leave it commented out. This setting controls
+what the ntuple records. The DIGI step separately controls pileup simulation.
 
 ## Local validation
 
@@ -317,15 +335,14 @@ set to the same destination.
 root -l "$FP_OUTPUT"/m50/FP/v151Xv0/perfNano_*.root
 ```
 
-Open ROOT in a CMSSW environment. At the ROOT prompt, inspect the entry
-count and tracker muons. The automatic check includes the four branches
-below whenever `addTkMu()` is enabled. Event counts should match the FPinput.
+At the ROOT prompt, compare the entry count with the FPinput and inspect
+the generator-level tau counts and vertex position for the first ten events.
 In a verified 100-event `m50` run, 30 events passed the generator filter and
 all 30 reached the final tree. The accepted count can vary across runs.
 
 ```cpp
 Events->GetEntries()
-Events->Scan("nTkMu:TkMu_pt:TkMu_eta:TkMu_phi", "", "", 10)
+Events->Scan("nGenTaus:nGenVisTaus:GenVtx_z", "", "", 10)
 ```
 
 ### Produce FPinputs (A only)
@@ -407,18 +424,18 @@ The following runs used the production code at `799678b`. A fresh HTTPS clone
 and `bash setup.sh` were used for the last four rows. The counts are examples,
 not acceptance thresholds. The generator filter and simulation can change them.
 
-| Test | Input | Output Events | Total tracker muons |
-| --- | --- | ---: | ---: |
-| HTCondor, existing EL8 areas | 100 m50 LHE events | 30 | 98 |
-| Local full chain | 5 m30 LHE events | 2 | 4 |
-| Local FastPUPPI only | 5 QCD FPinput events | 5 | 6 |
-| HTCondor FastPUPPI only | 30 existing m50 FPinput events | 30 | 98 |
-| HTCondor full chain | 15 m50 LHE events, one job per stage | 5 | 14 |
+| Test | Input | Output Events |
+| --- | --- | ---: |
+| HTCondor, existing EL8 areas | 100 m50 LHE events | 30 |
+| Local full chain | 5 m30 LHE events | 2 |
+| Local FastPUPPI only | 5 QCD FPinput events | 5 |
+| HTCondor FastPUPPI only | 30 existing m50 FPinput events | 30 |
+| HTCondor full chain | 15 m50 LHE events, one job per stage | 5 |
 
 For the 15-event run, both `max_events` and `splitting_granularity` were set
 to 15 in a separate signal YAML. The main example still requests 100 events.
-Check that the final tree has as many entries as its FPinputs and that
-`nTkMu` matches the size of each tracker muon vector in every entry.
+Check that the final tree has as many entries as its FPinputs and contains
+the [required branches](tests/required_branches.txt) for the enabled producers.
 The clean checkout was tested under a CERN account with CMS data access.
 A dry run also succeeded with an empty home directory and no monitor.
 
